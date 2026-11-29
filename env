@@ -1,0 +1,27 @@
+# ==========================================
+# VIGIA ARBOVIROSES - CONFIGURACAO DOCKER
+# ==========================================
+# Este arquivo .env NAO pode ser versionado (use o .env.example para isso).
+
+# Portas vistas pelo navegador ou por ferramentas instaladas no PC.
+APP_PORT=3000
+ADMINER_PORT=8080
+DB_FORWARD_PORT=3307
+
+# Configuracao do MySQL (nomes usados pelo Docker e pelo futuro db.js).
+DB_NAME=vigia_arboviroses
+DB_USER=vigia
+DB_PASSWORD=VigiaLocal_2026_Troque
+DB_ROOT_PASSWORD=RootLocal_2026_Troque
+
+# Seguranca da aplicacao
+SESSION_SECRET=Vigia_Arboviroses_2026_Chave_Local_9f82a7c1d5e4b6
+
+# Ambiente
+NODE_ENV=development
+
+# Senhas das contas de demonstracao
+DEMO_ADMIN_PASSWORD=AdminLocal_2026
+DEMO_GESTOR_PASSWORD=GestorLocal_2026
+DEMO_TECNICO_PASSWORD=TecnicoLocal_2026
+DEMO_ENDEMIAS_PASSWORD=EndemiasLocal_2026

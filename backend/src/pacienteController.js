@@ -1,3 +1,4 @@
+/* global URL, performance */
 import * as pacienteRepository from '../repositories/pacienteRepository.js';
 import {
     ConflitoPaciente,

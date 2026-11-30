@@ -1,0 +1,16 @@
+{
+    "name": "prototipo-leitura-xlsx-dbf",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "description": "Subtask 5.2 — protótipo de leitura de .xlsx e .dbf e comparação de bibliotecas",
+    "scripts": {
+        "start": "node src/ler.js",
+        "gerar-amostras": "python3 gerar_amostras.py"
+    },
+    "dependencies": {
+        "dbffile": "^1.9.0",
+        "exceljs": "^4.4.0",
+        "xlsx": "^0.18.5"
+    }
+}

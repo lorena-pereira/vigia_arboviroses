@@ -1,4 +1,3 @@
-/* global URL, performance */
 import express from 'express';
 import {
     atualizarPaciente,

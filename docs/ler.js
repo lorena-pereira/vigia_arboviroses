@@ -1,3 +1,4 @@
+/* global URL, performance */
 /* global console, process */
 // Subtask 5.2 — protótipo de leitura de .xlsx (ExcelJS x SheetJS) e .dbf (dbffile).
 // Uso: npm install && npm start   (ou: node src/ler.js caminho.xlsx caminho.dbf)

@@ -1,9 +1,9 @@
 
 import express from 'express';
 import {
-    atualizarPaciente,
-    buscarPaciente,
-    cadastrarPaciente,
+  atualizarPaciente,
+  buscarPaciente,
+  cadastrarPaciente,
 } from '../pacienteController.js';
 
 const router = express.Router();

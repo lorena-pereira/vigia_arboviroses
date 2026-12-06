@@ -344,6 +344,136 @@ test('lista as notificações em ordem decrescente de ID, com paginação', asyn
     }
 });
 
+test('combina filtros e pagina os resultados em uma base de 3.000 casos', async (t) => {
+    const [[tecnico]] = await db.execute(
+        'SELECT id FROM Usuario WHERE login = ?',
+        [CONTAS.TECNICO.usuario]
+    );
+    const [bairro] = await db.execute('INSERT INTO Bairro (nome) VALUES (?)', [
+        'Bairro fictício para filtros',
+    ]);
+    const prefixo = `FILTRO-${randomUUID().slice(0, 8)}-`;
+    let enderecoId;
+    let pacienteId;
+    try {
+        const [endereco] = await db.execute(
+            'INSERT INTO Endereco (logradouro, fk_Bairro_id) VALUES (?, ?)',
+            ['Rua fictícia para filtros', bairro.insertId]
+        );
+        enderecoId = endereco.insertId;
+        const [paciente] = await db.execute(
+            'INSERT INTO Paciente (nome, data_nascimento, fk_Endereco_id) VALUES (?, ?, ?)',
+            ['Paciente fictício para filtros', '2000-01-03', enderecoId]
+        );
+        pacienteId = paciente.insertId;
+
+        const quantidade = 3000;
+        const linhas = Array.from({ length: quantidade }, (_, indice) => [
+            prefixo + indice,
+            '2025-01-02',
+            '2024-12-31',
+            pacienteId,
+            fixture.agravo_id,
+            fixture.unidade_id,
+            tecnico.id,
+            indice === 0 ? 'DENGUE' : null,
+            indice === 0 ? 'LABORATORIAL' : null,
+        ]);
+        await db.query(
+            `INSERT INTO Notificacao
+                (numero_sinan, data_notificacao, data_1_sintoma, fk_Paciente_id,
+                 fk_Doenca_id, fk_Unidade_Notificacao_id, fk_Usuario_id,
+                 classificacao_final, criterio_confirmacao)
+             VALUES ?`,
+            [linhas]
+        );
+
+        const filtros = new URLSearchParams({
+            bairro_id: bairro.insertId,
+            agravo_id: fixture.agravo_id,
+            unidade_id: fixture.unidade_id,
+            data_inicio: '2025-01-02',
+            data_fim: '2025-01-02',
+            semana_epidemiologica: 1,
+            ano_epidemiologico: 2025,
+            idade_min: 24,
+            idade_max: 24,
+            status: 'SEM_CLASSIFICACAO',
+            limite: 1,
+        });
+        const inicio = performance.now();
+        const resposta = await requisitar('GET', { consulta: `?${filtros}` });
+        assert.equal(resposta.status, 200);
+        const resultado = await resposta.json();
+        const duracao = performance.now() - inicio;
+        t.diagnostic(`Consulta em 3.000 casos: ${duracao.toFixed(0)} ms`);
+        assert.ok(duracao < 3000, 'Meta de até 3 segundos para a consulta');
+        assert.equal(resultado.total, quantidade - 1);
+        assert.deepEqual(
+            resultado.notificacoes.map((caso) => caso.numero_sinan),
+            [prefixo + (quantidade - 1)]
+        );
+
+        filtros.set('status', 'CONFIRMADO');
+        const confirmados = await requisitar('GET', {
+            consulta: `?${filtros}`,
+        });
+        assert.equal(confirmados.status, 200);
+        const confirmado = await confirmados.json();
+        assert.equal(confirmado.total, 1);
+        assert.equal(confirmado.notificacoes[0].numero_sinan, prefixo + '0');
+
+        filtros.set('idade_min', '25');
+        filtros.set('idade_max', '25');
+        const semResultados = await requisitar('GET', {
+            consulta: `?${filtros}`,
+        });
+        assert.equal(semResultados.status, 200);
+        assert.equal((await semResultados.json()).total, 0);
+
+        filtros.set('idade_min', '24');
+        filtros.set('idade_max', '24');
+        filtros.set('pagina', '2');
+        const paginaVazia = await requisitar('GET', {
+            consulta: `?${filtros}`,
+        });
+        assert.deepEqual(await paginaVazia.json(), {
+            success: true,
+            notificacoes: [],
+            total: 1,
+            pagina: 2,
+            limite: 1,
+        });
+    } finally {
+        await db.execute('DELETE FROM Notificacao WHERE numero_sinan LIKE ?', [
+            prefixo + '%',
+        ]);
+        if (pacienteId) {
+            await db.execute('DELETE FROM Paciente WHERE id = ?', [pacienteId]);
+        }
+        if (enderecoId) {
+            await db.execute('DELETE FROM Endereco WHERE id = ?', [enderecoId]);
+        }
+        await db.execute('DELETE FROM Bairro WHERE id = ?', [bairro.insertId]);
+    }
+});
+
+test('rejeita filtros inválidos e intervalos invertidos', async () => {
+    for (const consulta of [
+        '?bairro_id=0',
+        '?unidade_id=1&unidade_id=2',
+        '?data_inicio=2025-02-30',
+        '?data_inicio=2025-02-01&data_fim=2025-01-01',
+        '?idade_min=40&idade_max=20',
+        '?semana_epidemiologica=54',
+        '?ano_epidemiologico=0',
+        '?status=PROVAVEL',
+    ]) {
+        const resposta = await requisitar('GET', { consulta });
+        assert.equal(resposta.status, 400, consulta);
+    }
+});
+
 test('aceita data de primeiros sintomas desconhecida', async () => {
     const body = dadosNotificacao();
     delete body.data_1_sintoma;

@@ -7,6 +7,7 @@ import {
 
 import {
     DadosNotificacaoInvalidos,
+    dataValida,
     inteiroPositivo,
     validarDadosNotificacao,
 } from '../services/dadosNotificacao.js';
@@ -107,6 +108,60 @@ router.patch('/:id', (req, res) => {
     return salvar(req, res, id);
 });
 
+function validarFiltros(consulta) {
+    const filtros = {};
+    const limites = {
+        bairro_id: [1, 4294967295],
+        unidade_id: [1, 4294967295],
+        agravo_id: [1, 4294967295],
+        idade_min: [0, 150],
+        idade_max: [0, 150],
+        semana_epidemiologica: [1, 53],
+        ano_epidemiologico: [1000, 9999],
+    };
+
+    for (const [campo, [minimo, maximo]] of Object.entries(limites)) {
+        if (consulta[campo] === undefined) continue;
+        const valor = parametroInteiro(consulta[campo]);
+        if (!Number.isInteger(valor) || valor < minimo || valor > maximo) {
+            throw new DadosNotificacaoInvalidos(`Filtro inválido: ${campo}.`);
+        }
+        filtros[campo] = valor;
+    }
+
+    for (const campo of ['data_inicio', 'data_fim']) {
+        const valor = consulta[campo];
+        if (valor === undefined) continue;
+        if (!dataValida(valor)) {
+            throw new DadosNotificacaoInvalidos(`Filtro inválido: ${campo}.`);
+        }
+        filtros[campo] = valor;
+    }
+
+    if (filtros.data_inicio > filtros.data_fim) {
+        throw new DadosNotificacaoInvalidos(
+            'A data inicial deve ser anterior ou igual à data final.'
+        );
+    }
+    if (filtros.idade_min > filtros.idade_max) {
+        throw new DadosNotificacaoInvalidos(
+            'A idade mínima deve ser menor ou igual à idade máxima.'
+        );
+    }
+
+    if (consulta.status !== undefined) {
+        if (
+            !['CONFIRMADO', 'DESCARTADO', 'SEM_CLASSIFICACAO'].includes(
+                consulta.status
+            )
+        ) {
+            throw new DadosNotificacaoInvalidos('Filtro inválido: status.');
+        }
+        filtros.status = consulta.status;
+    }
+    return filtros;
+}
+
 router.get('/', async (req, res) => {
     const pagina = parametroInteiro(req.query.pagina, 1);
     const limite = parametroInteiro(req.query.limite, 50);
@@ -118,12 +173,19 @@ router.get('/', async (req, res) => {
     }
 
     try {
-        const notificacoes = await listarNotificacoes(
+        const filtros = validarFiltros(req.query);
+        const resultado = await listarNotificacoes(
             limite,
-            (pagina - 1) * limite
+            (pagina - 1) * limite,
+            filtros
         );
-        return res.json({ success: true, notificacoes, pagina, limite });
+        return res.json({ success: true, ...resultado, pagina, limite });
     } catch (erro) {
+        if (erro instanceof DadosNotificacaoInvalidos) {
+            return res
+                .status(400)
+                .json({ success: false, message: erro.message });
+        }
         return erroInterno(res, 'listar', erro);
     }
 });

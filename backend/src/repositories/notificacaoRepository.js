@@ -6,6 +6,14 @@ import {
 } from '../services/dadosNotificacao.js';
 import { db } from '../config/db.js';
 
+const statusNotificacao = `CASE
+               WHEN n.classificacao_final = 'DESCARTADO' THEN 'DESCARTADO'
+               WHEN n.classificacao_final IS NOT NULL AND
+                    n.criterio_confirmacao IN ('LABORATORIAL', 'CLINICO_EPIDEMIOLOGICO')
+                   THEN 'CONFIRMADO'
+               ELSE NULL
+           END`;
+
 const selecaoNotificacoes = `
     SELECT n.id, n.numero_sinan, n.fk_Paciente_id AS paciente_id,
            n.fk_Doenca_id AS agravo_id, d.nome AS agravo,
@@ -13,13 +21,7 @@ const selecaoNotificacoes = `
            DATE_FORMAT(n.data_notificacao, '%Y-%m-%d') AS data_notificacao,
            DATE_FORMAT(n.data_1_sintoma, '%Y-%m-%d') AS data_1_sintoma,
            n.semana_epidemiologica, n.ano_epidemiologico,
-           CASE
-               WHEN n.classificacao_final = 'DESCARTADO' THEN 'DESCARTADO'
-               WHEN n.classificacao_final IS NOT NULL AND
-                    n.criterio_confirmacao IN ('LABORATORIAL', 'CLINICO_EPIDEMIOLOGICO')
-                   THEN 'CONFIRMADO'
-               ELSE NULL
-           END AS status
+           ${statusNotificacao} AS status
 `;
 
 const tabelasNotificacoes = `
@@ -27,12 +29,71 @@ const tabelasNotificacoes = `
     JOIN Doenca d ON d.id = n.fk_Doenca_id
     JOIN Unidade u ON u.id = n.fk_Unidade_Notificacao_id`;
 
-export async function listarNotificacoes(limite, deslocamento) {
-    const [notificacoes] = await db.execute(
-        `${selecaoNotificacoes} ${tabelasNotificacoes} ORDER BY n.id DESC LIMIT ? OFFSET ?`,
-        [limite, deslocamento]
-    );
-    return notificacoes;
+export async function listarNotificacoes(limite, deslocamento, filtros) {
+    const condicoes = [];
+    const valores = [];
+    let tabelas = tabelasNotificacoes;
+
+    if (
+        filtros.bairro_id !== undefined ||
+        filtros.idade_min !== undefined ||
+        filtros.idade_max !== undefined
+    ) {
+        tabelas += ' JOIN Paciente p ON p.id = n.fk_Paciente_id';
+    }
+    if (filtros.bairro_id !== undefined) {
+        tabelas += `
+            LEFT JOIN Endereco en ON en.id = n.fk_Endereco_id
+            LEFT JOIN Endereco ep ON ep.id = p.fk_Endereco_id`;
+    }
+
+    const idade = 'TIMESTAMPDIFF(YEAR, p.data_nascimento, n.data_notificacao)';
+    const expressoes = {
+        bairro_id: 'COALESCE(en.fk_Bairro_id, ep.fk_Bairro_id) = ?',
+        unidade_id: 'n.fk_Unidade_Notificacao_id = ?',
+        agravo_id: 'n.fk_Doenca_id = ?',
+        data_inicio: 'n.data_notificacao >= ?',
+        data_fim: 'n.data_notificacao <= ?',
+        idade_min: `${idade} >= ?`,
+        idade_max: `${idade} <= ?`,
+        semana_epidemiologica: 'n.semana_epidemiologica = ?',
+        ano_epidemiologico: 'n.ano_epidemiologico = ?',
+    };
+    for (const [campo, expressao] of Object.entries(expressoes)) {
+        if (filtros[campo] === undefined) continue;
+        condicoes.push(expressao);
+        valores.push(filtros[campo]);
+    }
+
+    if (filtros.status === 'SEM_CLASSIFICACAO') {
+        condicoes.push(`(${statusNotificacao}) IS NULL`);
+    } else if (filtros.status !== undefined) {
+        condicoes.push(`(${statusNotificacao}) = ?`);
+        valores.push(filtros.status);
+    }
+    const onde = condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '';
+
+    const conexao = await db.getConnection();
+    try {
+        await conexao.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        await conexao.query('START TRANSACTION READ ONLY');
+        const [[{ total }]] = await conexao.execute(
+            `SELECT COUNT(*) AS total ${tabelas} ${onde}`,
+            valores
+        );
+        const [notificacoes] = await conexao.execute(
+            `${selecaoNotificacoes} ${tabelas} ${onde}
+             ORDER BY n.id DESC LIMIT ? OFFSET ?`,
+            [...valores, limite, deslocamento]
+        );
+        await conexao.commit();
+        return { notificacoes, total };
+    } catch (erro) {
+        await conexao.rollback();
+        throw erro;
+    } finally {
+        conexao.release();
+    }
 }
 
 const selecaoDetalhes = `

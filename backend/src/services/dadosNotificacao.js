@@ -4,7 +4,7 @@ export function inteiroPositivo(valor) {
     return Number.isInteger(valor) && valor > 0 && valor <= MAX_ID;
 }
 
-function dataValida(valor) {
+export function dataValida(valor) {
     if (typeof valor !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(valor)) {
         return false;
     }

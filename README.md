@@ -48,6 +48,20 @@ Para um backend executado fora do Docker, configure o banco no `.env` da raiz e 
 
 A senha inicial das novas contas é `Vigia123!`. Para definir outra senha, passe `DEMO_PASSWORD` ao processo do seed. O MySQL guarda o hash bcrypt. A carga preserva os usuários que já têm esses logins, inclusive suas senhas e perfis. Use essas contas no ambiente local de demonstração.
 
+### Geocodificação de endereços (7.3.1)
+
+Configure `NOMINATIM_URL` no `.env` com a URL completa de pesquisa da instância Nominatim destinada ao projeto, incluindo `/search`. Em bancos já inicializados, aplique `backend/database/migrations/006_cache_geocodificacao.sql`. Para endereços residenciais de pacientes, use uma instância autorizada a processar esses dados. O serviço público proíbe o envio de dados pessoais e restringe processamento em lote. [Política do Nominatim](https://operations.osmfoundation.org/policies/nominatim/)
+
+O backend expõe a função `geocodificarEndereco` em `src/services/geocodificacao.js`. Ela recebe `logradouro`, `numero`, `bairro_nome`, `municipio` e `uf` no formato do cadastro de pacientes. Use o município para contextualizar a pesquisa. O retorno tem os campos `situacao`, `latitude` e `longitude`.
+
+| Situação | Significado |
+| --- | --- |
+| `LOCALIZADO` | A via corresponde e, quando informado, o número também. |
+| `APROXIMADO` | O endereço ficou sem correspondência e o Nominatim devolveu o ponto representativo do bairro no município. |
+| `NAO_LOCALIZADO` | Nenhum dos dois foi localizado ou faltaram dados para pesquisar. As coordenadas são nulas. |
+
+As consultas ao provedor são identificadas e espaçadas em pelo menos um segundo. O cache MySQL guarda coordenadas e buscas sem resultado usando uma chave derivada da consulta. Falhas do provedor geram erro e permitem uma nova tentativa. As subtasks 7.3.2 e 7.3.3 podem consumir esse retorno para gravar a situação no endereço e acionar o serviço após a importação. Para dados do OpenStreetMap, exiba a atribuição [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ao apresentar as coordenadas.
+
 ### Testes
 
 ```bash

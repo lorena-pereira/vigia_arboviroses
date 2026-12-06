@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { app } from '../server.js';
 import { sessions } from '../src/sessionStore.js';
-import { tentativas } from '../src/services/authService.js';
 import { db, CONTAS, validarBancoTeste } from '../test-support/mysql-test.js';
 import {
     PERFIS,
@@ -32,13 +31,11 @@ after(async () => {
         }
     } finally {
         sessions.clear();
-        tentativas.clear();
 
         await db.end();
     }
 });
 beforeEach(() => {
-    tentativas.clear();
     sessions.clear();
 });
 

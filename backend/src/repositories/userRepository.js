@@ -19,8 +19,8 @@ export async function buscarUsuarioPorLogin(login) {
     return usuarios[0] || null;
 }
 
-export async function buscarUsuarioAtivo(login) {
-    const [usuarios] = await db.execute(
+export async function buscarUsuarioAtivo(login, connection = db) {
+    const [usuarios] = await connection.execute(
         `SELECT id, nome, login, senha_hash, perfil, ativo
          FROM Usuario
          WHERE login = ? AND ativo = TRUE

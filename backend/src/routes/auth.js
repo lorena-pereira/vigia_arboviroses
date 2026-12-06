@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { Router } from 'express';
 import { SESSION_TIMEOUT_MS, sessions } from '../sessionStore.js';
 import { autenticar } from '../services/authService.js';
+import { criarLimiteLogin } from '../middlewares/loginRateLimit.js';
 
 const router = Router();
 
@@ -10,9 +11,10 @@ const createSessionCookie = (sessionId) =>
     `sessionId=${sessionId}; Path=/; HttpOnly; SameSite=Lax; Max-Age=1800`;
 
 // POST /login  { usuario, senha }
-router.post('/login', async (req, res) => {
-    const usuario = String(req.body?.usuario ?? '').trim();
-    const senha = String(req.body?.senha ?? '');
+router.post('/login', criarLimiteLogin(), async (req, res) => {
+    const usuario =
+        typeof req.body?.usuario === 'string' ? req.body.usuario.trim() : '';
+    const senha = typeof req.body?.senha === 'string' ? req.body.senha : '';
 
     if (!usuario || !senha) {
         return res
@@ -20,8 +22,15 @@ router.post('/login', async (req, res) => {
             .json({ success: false, message: 'Informe usuário e senha.' });
     }
 
+    if ([...usuario].length > 50) {
+        return res.status(400).json({
+            success: false,
+            message: 'Informe usuário e senha válidos.',
+        });
+    }
+
     try {
-        const r = await autenticar(usuario, senha);
+        const r = await autenticar(usuario, senha, req.ip);
         if (r.ok) {
             const sessionId = randomUUID();
             const session = {

@@ -1,11 +1,13 @@
 import bcrypt from 'bcryptjs';
 import { buscarUsuarioAtivo } from '../repositories/userRepository.js';
+import {
+    comBloqueioLogin,
+    salvarBloqueio,
+    registrarTentativa,
+} from '../repositories/loginAttemptRepository.js';
 
 export const MAX_TENTATIVAS = 5;
 export const MINUTOS_BLOQUEIO = 15;
-
-// Controle de tentativas de login
-export const tentativas = new Map();
 
 // Converte os perfis do banco para os nomes usados pelo restante do sistema.
 const PERFIS = {
@@ -23,69 +25,54 @@ const PERFIS = {
  * { ok: false, motivo: 'credenciais' }
  * { ok: false, motivo: 'bloqueado', minutosRestantes }
  */
-export async function autenticar(usuario, senha) {
-    const agora = Date.now();
+export async function autenticar(usuario, senha, ip = null) {
+    return comBloqueioLogin(usuario, async (connection, estado) => {
+        const user = await buscarUsuarioAtivo(usuario, connection);
+        if (Number(estado.minutos_restantes) > 0) {
+            await registrarTentativa(
+                connection,
+                usuario,
+                user?.id ?? null,
+                ip,
+                false
+            );
+            return {
+                ok: false,
+                motivo: 'bloqueado',
+                minutosRestantes: Number(estado.minutos_restantes),
+            };
+        }
 
-    const estado = tentativas.get(usuario) || {
-        falhas: 0,
-        bloqueadoAte: 0,
-    };
+        const senhaCorreta =
+            Boolean(user?.senha_hash) &&
+            (await bcrypt.compare(senha, user.senha_hash));
+        // Um bloqueio vencido começa uma nova contagem; sucesso também a zera.
+        const falhasAnteriores = estado.bloqueado_ate ? 0 : estado.falhas;
+        const falhas = senhaCorreta ? 0 : falhasAnteriores + 1;
+        const minutos = falhas >= MAX_TENTATIVAS ? MINUTOS_BLOQUEIO : 0;
+        await salvarBloqueio(connection, usuario, falhas, minutos);
+        await registrarTentativa(
+            connection,
+            usuario,
+            user?.id ?? null,
+            ip,
+            senhaCorreta
+        );
 
-    // Verifica se o usuário está bloqueado.
-    if (estado.bloqueadoAte > agora) {
-        return {
-            ok: false,
-            motivo: 'bloqueado',
-            minutosRestantes: Math.ceil((estado.bloqueadoAte - agora) / 60000),
-        };
-    }
-
-    // Reinicia a contagem quando o bloqueio expira.
-    if (estado.bloqueadoAte && estado.bloqueadoAte <= agora) {
-        estado.falhas = 0;
-        estado.bloqueadoAte = 0;
-    }
-
-    // Consulta o usuário ativo no MySQL.
-    const user = await buscarUsuarioAtivo(usuario);
-
-    // Compara a senha digitada com o hash armazenado.
-    let senhaCorreta = false;
-
-    if (user && user.senha_hash) {
-        senhaCorreta = await bcrypt.compare(senha, user.senha_hash);
-    }
-
-    // Login válido.
-    if (user && senhaCorreta) {
-        tentativas.delete(usuario);
-
-        return {
-            ok: true,
-            perfil: PERFIS[user.perfil] || user.perfil,
-            exigeTrocaSenha: Boolean(user.deve_trocar_senha),
-        };
-    }
-
-    // Login inválido: contabiliza a tentativa.
-    estado.falhas += 1;
-
-    if (estado.falhas >= MAX_TENTATIVAS) {
-        estado.bloqueadoAte = agora + MINUTOS_BLOQUEIO * 60000;
-
-        tentativas.set(usuario, estado);
-
-        return {
-            ok: false,
-            motivo: 'bloqueado',
-            minutosRestantes: MINUTOS_BLOQUEIO,
-        };
-    }
-
-    tentativas.set(usuario, estado);
-
-    return {
-        ok: false,
-        motivo: 'credenciais',
-    };
+        if (senhaCorreta) {
+            return {
+                ok: true,
+                perfil: PERFIS[user.perfil] || user.perfil,
+                exigeTrocaSenha: Boolean(user.deve_trocar_senha),
+            };
+        }
+        if (minutos) {
+            return {
+                ok: false,
+                motivo: 'bloqueado',
+                minutosRestantes: minutos,
+            };
+        }
+        return { ok: false, motivo: 'credenciais' };
+    });
 }

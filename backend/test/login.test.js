@@ -10,14 +10,44 @@ import {
     SESSION_WARNING_MS,
 } from '../src/sessionStore.js';
 
-import { tentativas } from '../src/services/authService.js';
+import bcrypt from 'bcryptjs';
 
 import { db, CONTAS, validarBancoTeste } from '../test-support/mysql-test.js';
 
 let server;
 let base;
 
-const admin = CONTAS.ADMINISTRADOR;
+const admin = {
+    usuario: 'teste_74_login_admin',
+    senha: CONTAS.ADMINISTRADOR.senha,
+};
+const inativo = {
+    usuario: 'teste_74_login_inativo',
+    senha: CONTAS.INATIVO.senha,
+};
+const ausente = 'teste_74_login_ausente';
+const loginsTeste = [admin.usuario, inativo.usuario, ausente];
+let bancoValidado = false;
+
+async function limparTentativas() {
+    if (!bancoValidado) return;
+    await db.execute(
+        'DELETE FROM TentativaLogin WHERE email_tentado IN (?, ?, ?)',
+        loginsTeste
+    );
+    await db.execute(
+        'DELETE FROM BloqueioLogin WHERE login IN (?, ?, ?)',
+        loginsTeste
+    );
+}
+
+async function consultarBloqueio() {
+    const [[estado]] = await db.execute(
+        'SELECT falhas, bloqueado_ate FROM BloqueioLogin WHERE login = ?',
+        [admin.usuario]
+    );
+    return estado;
+}
 
 const perfisEsperados = {
     ADMINISTRADOR: 'admin',
@@ -29,6 +59,25 @@ const perfisEsperados = {
 // configuração do ambiente
 before(async () => {
     await validarBancoTeste();
+    bancoValidado = true;
+    await limparTentativas();
+    await db.execute(
+        'DELETE FROM Usuario WHERE login IN (?, ?, ?)',
+        loginsTeste
+    );
+    for (const conta of [admin, inativo]) {
+        await db.execute(
+            `INSERT INTO Usuario (nome, email, perfil, ativo, login, senha_hash, deve_trocar_senha)
+             VALUES (?, ?, 'ADMINISTRADOR', ?, ?, ?, FALSE)`,
+            [
+                'Conta de teste de login',
+                `${conta.usuario}@example.invalid`,
+                conta === admin,
+                conta.usuario,
+                await bcrypt.hash(conta.senha, 10),
+            ]
+        );
+    }
 
     await new Promise((resolve) => {
         server = app.listen(0, '127.0.0.1', resolve);
@@ -37,8 +86,8 @@ before(async () => {
     base = `http://127.0.0.1:${server.address().port}`;
 });
 
-beforeEach(() => {
-    tentativas.clear();
+beforeEach(async () => {
+    await limparTentativas();
     sessions.clear();
 });
 
@@ -51,7 +100,12 @@ after(async () => {
         }
     } finally {
         sessions.clear();
-        tentativas.clear();
+        await limparTentativas();
+        if (bancoValidado)
+            await db.execute(
+                'DELETE FROM Usuario WHERE login IN (?, ?, ?)',
+                loginsTeste
+            );
 
         await db.end();
     }
@@ -129,7 +183,7 @@ for (const [perfil, esperado] of Object.entries(perfisEsperados)) {
 // login inválido
 test('usuário inexistente e senha incorreta retornam erro genérico', async () => {
     const inexistente = await login({
-        usuario: 'usuario_que_nao_existe',
+        usuario: ausente,
         senha: 'SenhaInvalida',
     });
 
@@ -175,7 +229,7 @@ test('campos obrigatórios vazios retornam HTTP 400', async () => {
 });
 
 test('usuário inativo não consegue realizar login', async () => {
-    const resposta = await login(CONTAS.INATIVO);
+    const resposta = await login(inativo);
 
     assert.equal(resposta.status, 401);
 
@@ -186,6 +240,21 @@ test('usuário inativo não consegue realizar login', async () => {
 
     assert.equal(resposta.headers.get('set-cookie'), null);
 
+    assert.equal(sessions.size, 0);
+});
+
+test('tipos inválidos e login maior que 50 caracteres não criam bloqueio nem sessão', async () => {
+    for (const conta of [
+        { usuario: 123, senha: 'errada' },
+        { usuario: { toString: 123 }, senha: 'errada' },
+        { usuario: admin.usuario, senha: { valor: 'errada' } },
+        { usuario: 'x'.repeat(51), senha: 'errada' },
+    ]) {
+        const resposta = await login(conta);
+        assert.equal(resposta.status, 400);
+        await resposta.json();
+    }
+    assert.equal(await consultarBloqueio(), undefined);
     assert.equal(sessions.size, 0);
 });
 
@@ -223,16 +292,22 @@ test('após expirar o bloqueio o login volta a funcionar', async () => {
         await login(contaInvalida);
     }
 
-    const estado = tentativas.get(admin.usuario);
+    const estado = await consultarBloqueio();
 
     assert.ok(estado);
-    assert.ok(estado.bloqueadoAte > Date.now());
+    assert.ok(estado.bloqueado_ate instanceof Date);
 
-    estado.bloqueadoAte = Date.now() - 1000;
+    await db.execute(
+        'UPDATE BloqueioLogin SET bloqueado_ate = DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL 1 SECOND) WHERE login = ?',
+        [admin.usuario]
+    );
 
     assert.equal((await login()).status, 200);
 
-    assert.equal(tentativas.has(admin.usuario), false);
+    assert.deepEqual(await consultarBloqueio(), {
+        falhas: 0,
+        bloqueado_ate: null,
+    });
 });
 
 test('login correto limpa o contador de tentativas', async () => {
@@ -247,7 +322,10 @@ test('login correto limpa o contador de tentativas', async () => {
 
     assert.equal((await login()).status, 200);
 
-    assert.equal(tentativas.has(admin.usuario), false);
+    assert.deepEqual(await consultarBloqueio(), {
+        falhas: 0,
+        bloqueado_ate: null,
+    });
 
     for (let i = 0; i < 4; i++) {
         assert.equal((await login(contaInvalida)).status, 401);

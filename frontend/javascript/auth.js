@@ -4,8 +4,9 @@ async function validarSessao() {
             redirectOn401: false,
         });
 
-        if (!response.ok || !data.authenticated) {
-            return null;
+        if (response.status === 401) return null;
+        if (!response.ok || !data?.authenticated) {
+            throw new Error('Falha ao consultar a sessão.');
         }
 
         localStorage.setItem(
@@ -23,7 +24,11 @@ async function validarSessao() {
         };
     } catch (error) {
         console.error('Erro ao validar sessão:', error);
-        return null;
+        window.showToast?.(
+            'Não foi possível verificar a sessão agora. Recarregue a página para tentar novamente.',
+            'error'
+        );
+        return undefined;
     }
 }
 
@@ -39,14 +44,16 @@ async function inicializarAutenticacao() {
 
     const usuario = await validarSessao();
 
-    if (!usuario) {
+    if (usuario === null) {
         localStorage.removeItem('usuarioLogado');
         window.location.replace('/html/login.html');
         return null;
     }
 
+    if (!usuario) return null;
+
     window.addEventListener('pageshow', async (event) => {
-        if (event.persisted && !(await validarSessao())) {
+        if (event.persisted && (await validarSessao()) === null) {
             localStorage.removeItem('usuarioLogado');
             window.location.replace('/html/login.html');
         }

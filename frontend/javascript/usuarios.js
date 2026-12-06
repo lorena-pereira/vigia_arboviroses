@@ -97,7 +97,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         console.error('Erro ao carregar usuários:', error);
         body.innerHTML =
             '<tr><td colspan="5">Não foi possível carregar os usuários.</td></tr>';
-        window.showToast('Não foi possível carregar os usuários.', 'error');
+        window.showToast(
+            error.message || 'Não foi possível carregar os usuários.',
+            'error'
+        );
+        return;
     }
 
     search.addEventListener('input', render);

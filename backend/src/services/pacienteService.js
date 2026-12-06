@@ -30,10 +30,7 @@ export function criarPacienteService(repositorio, opcoes = {}) {
     async function garantirUnicidade(dados) {
         const erros = {};
 
-        if (
-            dados.cpf &&
-            (await repositorio.buscarPacientePorCpf(dados.cpf))
-        ) {
+        if (dados.cpf && (await repositorio.buscarPacientePorCpf(dados.cpf))) {
             erros.cpf = MENSAGEM_CPF;
         }
         if (

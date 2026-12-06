@@ -181,7 +181,12 @@ export function validarDadosPaciente(corpo, { agora = new Date() } = {}) {
     }
 
     // CNS: opcional; quando informado, precisa ser válido
-    const cnsBruto = primeiro(corpo, ['cartaoSus', 'cns', 'numeroSus', 'cartao_sus']);
+    const cnsBruto = primeiro(corpo, [
+        'cartaoSus',
+        'cns',
+        'numeroSus',
+        'cartao_sus',
+    ]);
     if (cnsBruto === undefined) {
         dados.cartao_sus = null;
     } else if (typeof cnsBruto !== 'string' && typeof cnsBruto !== 'number') {
@@ -215,7 +220,10 @@ export function validarDadosPaciente(corpo, { agora = new Date() } = {}) {
     const sexo = primeiro(corpo, ['sexo']);
     if (sexo === undefined) {
         erros.sexo = 'O sexo é obrigatório.';
-    } else if (typeof sexo !== 'string' || !Object.hasOwn(SEXOS, semAcento(sexo))) {
+    } else if (
+        typeof sexo !== 'string' ||
+        !Object.hasOwn(SEXOS, semAcento(sexo))
+    ) {
         erros.sexo = 'Sexo inválido. Use M, F ou O.';
     } else {
         dados.sexo = SEXOS[semAcento(sexo)];
@@ -225,7 +233,10 @@ export function validarDadosPaciente(corpo, { agora = new Date() } = {}) {
     const raca = primeiro(corpo, ['racaCor', 'raca_cor']);
     if (raca === undefined) {
         dados.raca_cor = null;
-    } else if (typeof raca !== 'string' || !Object.hasOwn(RACAS_CORES, semAcento(raca))) {
+    } else if (
+        typeof raca !== 'string' ||
+        !Object.hasOwn(RACAS_CORES, semAcento(raca))
+    ) {
         erros.raca_cor =
             'Raça/cor inválida. Use branca, preta, amarela, parda, indígena ou ignorado.';
     } else {

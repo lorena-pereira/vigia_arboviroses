@@ -76,7 +76,7 @@ O Técnico de Vigilância usa o cookie de sessão retornado por `POST /login` pa
 
 O MySQL calcula a semana e o ano epidemiológico a partir de `data_1_sintoma`. Quando essa data está ausente, os campos epidemiológicos retornam `null`.
 
-O vínculo usa o ID da tabela `Paciente` do MySQL. A integração do formulário de pacientes com essa tabela é tratada na subtask 9.2.
+Use em `paciente_id` o ID devolvido em `paciente.id` por `POST /api/pacientes`.
 
 Em um banco já inicializado, aplique os arquivos pendentes de `backend/database/migrations` em ordem numérica antes de subir a API. A Sprint 7 precisa da migração `004_detalhes_notificacao.sql`. Um volume novo do MySQL recebe as migrações automaticamente pelo Compose.
 
@@ -108,7 +108,7 @@ O campo `exames`, quando enviado, representa a lista completa desejada. Envie `i
 
 ## Usuários e pacientes
 
-As contas são consultadas no MySQL. O arquivo antigo `backend/data/users.json` foi removido. Não existe `pacientes.json` no repositório recebido; a tabela `patients` e suas camadas de acesso foram preparadas para substituir qualquer persistência JSON anterior.
+As contas e os novos cadastros de pacientes usam o MySQL. O cadastro grava na tabela `Paciente` e devolve HTTP 201 com o ID em `paciente.id`.
 
 As rotas `/api/pacientes` exigem sessão autenticada com perfil `tecnico_vigilancia`, conforme a diretriz de acesso restrito aos dados identificáveis de pacientes descrita na matriz de permissões. Os campos da tabela inicial são nome, CPF, CNS, telefone e data de nascimento; confirme o modelo de dados oficial antes de ampliar a migração.
 
@@ -117,7 +117,7 @@ As rotas `/api/pacientes` exigem sessão autenticada com perfil `tecnico_vigilan
 - `POST /login`: autenticação.
 - `GET /api/session`: validação da sessão.
 - `POST /logout`: encerramento da sessão.
-- `/api/pacientes`: operações CRUD restritas ao perfil Técnico de Vigilância.
+- `POST /api/pacientes`: cadastro restrito ao perfil Técnico de Vigilância.
 
 ## Segurança
 
@@ -128,7 +128,7 @@ As rotas `/api/pacientes` exigem sessão autenticada com perfil `tecnico_vigilan
 
 ## Cadastro de pacientes (interface)
 
-A tela `frontend/html/cadastrar-paciente.html` foi integrada ao backend com persistência MySQL. O formulário encaminha ao endpoint `POST /api/pacientes` os campos atualmente cobertos pela migração inicial: nome, CPF, CNS, telefone e data de nascimento. Os demais campos visuais do formulário ainda não fazem parte da tabela `patients` e, portanto, não são persistidos nesta versão.
+A tela de cadastro envia os dados para `POST /api/pacientes`. Nome, data de nascimento e sexo são obrigatórios. CPF e CNS são opcionais e passam por validação quando informados. Dados inválidos retornam HTTP 400 e documentos duplicados retornam HTTP 409. Quando informados, endereço e telefone são gravados na mesma transação do paciente.
 
 A página é acessada pelo menu **Pacientes → Cadastrar Paciente**. O endpoint continua protegido pelo perfil Técnico de Vigilância.
 

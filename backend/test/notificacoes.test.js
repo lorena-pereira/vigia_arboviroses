@@ -126,6 +126,48 @@ function requisitar(metodo, { perfil = 'TECNICO', consulta = '', body } = {}) {
     });
 }
 
+test('cadastra paciente no MySQL e vincula seu ID a uma notificação', async () => {
+    const resposta = await fetch(base + '/api/pacientes', {
+        method: 'POST',
+        headers: {
+            Cookie: cookies.get('TECNICO'),
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            nome: 'Paciente cadastrado pela API',
+            dataDeNascimento: '2000-01-01',
+            sexo: 'F',
+        }),
+    });
+    const cadastro = await resposta.json();
+    assert.equal(resposta.status, 201, cadastro.message);
+    const id = cadastro.paciente.id;
+
+    try {
+        const [[paciente]] = await db.execute(
+            'SELECT nome, cpf, sexo FROM Paciente WHERE id = ?',
+            [id]
+        );
+        assert.deepEqual(paciente, {
+            nome: 'Paciente cadastrado pela API',
+            cpf: null,
+            sexo: 'FEMININO',
+        });
+
+        const notificacao = await requisitar('POST', {
+            body: dadosNotificacao({ paciente_id: id }),
+        });
+        const resultado = await notificacao.json();
+        assert.equal(notificacao.status, 201, resultado.message);
+        assert.equal(resultado.notificacao.paciente_id, id);
+    } finally {
+        await db.execute('DELETE FROM Notificacao WHERE fk_Paciente_id = ?', [
+            id,
+        ]);
+        await db.execute('DELETE FROM Paciente WHERE id = ?', [id]);
+    }
+});
+
 test('cria, persiste e lista uma notificação ainda sem classificação com a semana calculada', async () => {
     const dados = dadosNotificacao();
     const criacao = await requisitar('POST', {

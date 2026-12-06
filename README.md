@@ -29,17 +29,24 @@ npm install
 
 Configure `backend/.env` para desenvolvimento local, com `DB_HOST=127.0.0.1` e `DB_PORT=3307` se o MySQL estiver sendo acessado pela porta publicada no Compose. Para o backend executando dentro do Compose, use `DB_HOST=db` e `DB_PORT=3306`.
 
-### Migrações e contas de demonstração
+### Contas de demonstração
 
-Com o banco disponível e variáveis do banco configuradas no ambiente do backend:
+Com o MySQL local iniciado e as migrações aplicadas, execute na raiz do repositório:
 
 ```bash
-cd backend
-npm run db:migrate
-npm run db:seed
+docker compose exec app npm run db:seed
 ```
 
-O seed cria contas de demonstração usando hashes scrypt. As credenciais de demonstração devem ser alteradas antes de qualquer uso fora do ambiente local.
+Para um backend executado fora do Docker, configure o banco no `.env` da raiz e rode `NODE_ENV=development npm --prefix backend run db:seed`.
+
+| Perfil | Login |
+| --- | --- |
+| Administrador | `admin` |
+| Gestor | `111111` |
+| Técnico de Vigilância | `1202255` |
+| Endemias | `2202308` |
+
+A senha inicial das novas contas é `Vigia123!`. Para definir outra senha, passe `DEMO_PASSWORD` ao processo do seed. O MySQL guarda o hash bcrypt. A carga preserva os usuários que já têm esses logins, inclusive suas senhas e perfis. Use essas contas no ambiente local de demonstração.
 
 ### Testes
 

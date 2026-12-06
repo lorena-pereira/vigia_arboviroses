@@ -149,7 +149,7 @@ test('requireRole recusa nome de perfil inválido ao configurar a rota', () => {
     assert.throws(() => requireRole());
 });
 
-test('normalizarPerfil aceita os nomes novos e os do users.json', () => {
+test('normalizarPerfil aceita os nomes atuais e os nomes legados', () => {
     assert.equal(normalizarPerfil('TECNICO'), 'TECNICO');
     assert.equal(normalizarPerfil('admin'), 'ADMINISTRADOR');
     assert.equal(normalizarPerfil('municipio'), 'GESTOR');

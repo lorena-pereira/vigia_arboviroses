@@ -127,6 +127,9 @@ function requisitar(metodo, { perfil = 'TECNICO', consulta = '', body } = {}) {
 }
 
 test('cadastra paciente no MySQL e vincula seu ID a uma notificação', async () => {
+    const logradouro = `Rua fictícia ${randomUUID()}`;
+    const cpf = '52998224725';
+    const cns = '100000000010002';
     const resposta = await fetch(base + '/api/pacientes', {
         method: 'POST',
         headers: {
@@ -168,6 +171,10 @@ test('cadastra paciente no MySQL e vincula seu ID a uma notificação', async ()
             headers,
             body: JSON.stringify({
                 nome: 'Paciente editado pela API',
+                cpf,
+                numeroSus: cns,
+                logradouro,
+                numero: '42',
                 dataDeNascimento: '2000-01-01',
                 sexo: 'F',
             }),
@@ -184,6 +191,50 @@ test('cadastra paciente no MySQL e vincula seu ID a uma notificação', async ()
         assert.equal(pacientes[0].id, id);
         assert.equal(pacientes[0].nome, 'Paciente editado pela API');
 
+        for (const [campo, valor] of [
+            ['cpf', '529.982.247-25'],
+            ['cns', cns],
+            ['busca', cpf],
+            ['busca', cns],
+        ]) {
+            const filtro = new URLSearchParams({ [campo]: valor });
+            const resultado = await fetch(`${rotaPaciente}?${filtro}`, {
+                headers,
+            });
+            assert.equal(resultado.status, 200);
+            const { pacientes } = await resultado.json();
+            assert.deepEqual(
+                pacientes.map((paciente) => paciente.id),
+                [id]
+            );
+        }
+
+        const detalhe = await fetch(`${rotaPaciente}/${id}`, { headers });
+        assert.equal(detalhe.status, 200);
+        const { paciente: editado } = await detalhe.json();
+        assert.equal(editado.endereco.logradouro, logradouro);
+        assert.equal(editado.endereco.numero, '42');
+
+        const repeticao = await fetch(`${rotaPaciente}/${id}`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({
+                nome: 'Paciente editado pela API',
+                dataDeNascimento: '2000-01-01',
+                sexo: 'F',
+                cpf,
+                numeroSus: cns,
+                logradouro,
+                numero: '42',
+            }),
+        });
+        assert.equal(repeticao.status, 200);
+        const [enderecos] = await db.execute(
+            'SELECT id FROM Endereco WHERE logradouro = ?',
+            [logradouro]
+        );
+        assert.deepEqual(enderecos, [{ id: editado.endereco_id }]);
+
         const notificacao = await requisitar('POST', {
             body: dadosNotificacao({ paciente_id: id }),
         });
@@ -195,6 +246,9 @@ test('cadastra paciente no MySQL e vincula seu ID a uma notificação', async ()
             id,
         ]);
         await db.execute('DELETE FROM Paciente WHERE id = ?', [id]);
+        await db.execute('DELETE FROM Endereco WHERE logradouro = ?', [
+            logradouro,
+        ]);
     }
 });
 

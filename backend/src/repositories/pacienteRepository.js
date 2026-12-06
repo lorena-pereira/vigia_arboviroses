@@ -16,32 +16,50 @@ async function resolverBairro(conexao, nome, regiao) {
     return resultado.insertId;
 }
 
-async function inserirEndereco(conexao, endereco) {
+const camposEndereco = [
+    'logradouro',
+    'numero',
+    'cep',
+    'uf',
+    'municipio',
+    'distrito',
+    'complemento',
+    'pais',
+    'ponto_de_referencia',
+    'zona',
+    'latitude',
+    'longitude',
+    'fk_Bairro_id',
+];
+
+async function inserirEndereco(conexao, endereco, atualId = null) {
     const bairroId = await resolverBairro(
         conexao,
         endereco.bairro_nome,
         endereco.bairro_regiao
     );
+    const valores = camposEndereco.map((campo) =>
+        campo === 'fk_Bairro_id' ? bairroId : endereco[campo]
+    );
+
+    if (atualId !== null) {
+        const condicoes = camposEndereco.map((campo) => {
+            const valor = ['latitude', 'longitude'].includes(campo)
+                ? 'CAST(? AS DECIMAL(10,7))'
+                : '?';
+            return `${campo} <=> ${valor}`;
+        });
+        const [[igual]] = await conexao.execute(
+            `SELECT id FROM Endereco WHERE id = ? AND ${condicoes.join(' AND ')}`,
+            [atualId, ...valores]
+        );
+        if (igual) return igual.id;
+    }
+
     const [resultado] = await conexao.execute(
-        `INSERT INTO Endereco
-            (logradouro, numero, cep, uf, municipio, distrito, complemento,
-             pais, ponto_de_referencia, zona, latitude, longitude, fk_Bairro_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-            endereco.logradouro,
-            endereco.numero,
-            endereco.cep,
-            endereco.uf,
-            endereco.municipio,
-            endereco.distrito,
-            endereco.complemento,
-            endereco.pais,
-            endereco.ponto_de_referencia,
-            endereco.zona,
-            endereco.latitude,
-            endereco.longitude,
-            bairroId,
-        ]
+        `INSERT INTO Endereco (${camposEndereco.join(', ')})
+         VALUES (${valores.map(() => '?').join(', ')})`,
+        valores
     );
     return resultado.insertId;
 }
@@ -183,7 +201,7 @@ export async function atualizarPaciente(id, dados) {
         if (!atual) return false;
 
         const enderecoId = dados.endereco
-            ? await inserirEndereco(conexao, dados.endereco)
+            ? await inserirEndereco(conexao, dados.endereco, atual.endereco_id)
             : atual.endereco_id;
 
         await conexao.execute(

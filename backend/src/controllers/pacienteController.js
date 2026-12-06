@@ -1,3 +1,4 @@
+import { bancoIndisponivel } from '../config/db.js';
 import * as repositorio from '../repositories/pacienteRepository.js';
 import {
     ConflitoPaciente,
@@ -28,6 +29,13 @@ function tratarErro(res, erro) {
             message: erro.message,
             erros: erro.erros,
         });
+    }
+    if (bancoIndisponivel(erro)) {
+        return erroHttp(
+            res,
+            503,
+            'Banco de dados temporariamente indisponível. Tente novamente em instantes.'
+        );
     }
     console.error('Erro na API de pacientes:', erro.code ?? erro.name);
     return erroHttp(res, 500, 'Erro interno no servidor.');

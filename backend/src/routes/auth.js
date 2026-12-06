@@ -1,3 +1,4 @@
+import { bancoIndisponivel } from '../config/db.js';
 import { randomUUID } from 'crypto';
 import { Router } from 'express';
 import { SESSION_TIMEOUT_MS, sessions } from '../sessionStore.js';
@@ -64,6 +65,14 @@ router.post('/login', async (req, res) => {
             .status(401)
             .json({ success: false, message: 'Usuário ou senha inválidos.' });
     } catch (error) {
+        if (bancoIndisponivel(error)) {
+            return res.status(503).json({
+                success: false,
+                message:
+                    'Banco de dados temporariamente indisponível. Tente novamente em instantes.',
+            });
+        }
+
         console.error('Erro interno no login:', error);
         return res.status(500).json({
             success: false,

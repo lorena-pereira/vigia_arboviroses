@@ -1,10 +1,4 @@
 document.addEventListener('DOMContentLoaded', async () => {
-    const usuarioJaLogado = await window.validarSessao();
-    if (usuarioJaLogado) {
-        window.location.replace('/index.html');
-        return;
-    }
-
     const loginForm = document.getElementById('login-form');
     const userInput = document.getElementById('user');
     const passwordInput = document.getElementById('password');
@@ -19,8 +13,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
+    const submitButton = loginForm.querySelector('button[type="submit"]');
+
     loginForm.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (submitButton?.disabled) return;
 
         const usuario = userInput.value.trim();
         const senha = passwordInput.value;
@@ -29,6 +26,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
 
+        if (submitButton) submitButton.disabled = true;
         try {
             const { response, data } = await window.apiFetch('/login', {
                 method: 'POST',
@@ -60,9 +58,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         } catch (error) {
             console.error('Erro de conexão:', error);
             window.showToast(
-                'Não foi possível conectar ao servidor. Verifique se o back-end está rodando.',
+                'Não foi possível entrar agora. Tente novamente em instantes.',
                 'error'
             );
+        } finally {
+            if (submitButton) submitButton.disabled = false;
         }
     });
+
+    const usuarioJaLogado = await window.validarSessao();
+    if (usuarioJaLogado) {
+        window.location.replace('/index.html');
+        return;
+    }
 });

@@ -21,6 +21,10 @@
             fetchOptions.credentials = 'same-origin';
         }
 
+        const timeout = AbortSignal.timeout(8000);
+        fetchOptions.signal = fetchOptions.signal
+            ? AbortSignal.any([fetchOptions.signal, timeout])
+            : timeout;
         const response = await fetch(url, fetchOptions);
 
         if (response.status === 401 && opts.redirectOn401) {

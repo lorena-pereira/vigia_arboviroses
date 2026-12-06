@@ -1,3 +1,4 @@
+import { bancoIndisponivel } from '../config/db.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { requireRole, PERFIS } from '../middlewares/requireRole.js';
@@ -35,6 +36,14 @@ function responderErroBanco(res, error, operacao) {
         return res.status(409).json({
             success: false,
             message: 'Já existe um usuário com esse login ou e-mail.',
+        });
+    }
+
+    if (bancoIndisponivel(error)) {
+        return res.status(503).json({
+            success: false,
+            message:
+                'Banco de dados temporariamente indisponível. Tente novamente em instantes.',
         });
     }
 

@@ -14,6 +14,7 @@ function createApiContext(fetchImpl, pathname = '/html/usuarios.html') {
     const redirects = [];
     const context = {
         fetch: fetchImpl,
+        AbortSignal,
         localStorage: {
             removeItem: (key) => removedLocalItems.push(key),
         },
@@ -93,6 +94,22 @@ test('apiFetch can leave 401 handling to authentication flows and parses 204 as 
     assert.deepEqual(redirects, []);
 });
 
+test('apiFetch propaga cancelamento sem redirecionar a sessão', async () => {
+    const controle = new AbortController();
+    const { apiFetch, redirects, removedLocalItems } = createApiContext(
+        async (_url, { signal }) => {
+            controle.abort();
+            signal.throwIfAborted();
+        }
+    );
+    await assert.rejects(
+        apiFetch('/api/usuarios', { signal: controle.signal }),
+        { name: 'AbortError' }
+    );
+    assert.deepEqual(redirects, []);
+    assert.deepEqual(removedLocalItems, []);
+});
+
 test('representative application pages load the shared sidebar, toast, and API client', async () => {
     const pages = [
         'index.html',
@@ -112,4 +129,38 @@ test('representative application pages load the shared sidebar, toast, and API c
         assert.match(html, /javascript\/toast\.js/);
         assert.match(html, /javascript\/api\.js/);
     }
+});
+
+test('falha temporária ao consultar sessão avisa sem limpar o login', async () => {
+    const authSource = await readFile(
+        new URL('../../frontend/javascript/auth.js', import.meta.url),
+        'utf8'
+    );
+    const avisos = [];
+    const removidos = [];
+    const redirecionamentos = [];
+    let status = 503;
+    const window = {
+        apiFetch: async () => ({ response: { status, ok: false } }),
+        showToast: (mensagem) => avisos.push(mensagem),
+        location: {
+            pathname: '/index.html',
+            replace: (url) => redirecionamentos.push(url),
+        },
+    };
+
+    vm.runInNewContext(authSource, {
+        window,
+        localStorage: { removeItem: (chave) => removidos.push(chave) },
+        console: { error() {} },
+    });
+    await window.inicializarAutenticacao();
+    assert.equal(avisos.length, 1);
+    assert.deepEqual(removidos, []);
+    assert.deepEqual(redirecionamentos, []);
+
+    status = 401;
+    await window.inicializarAutenticacao();
+    assert.deepEqual(removidos, ['usuarioLogado']);
+    assert.deepEqual(redirecionamentos, ['/html/login.html']);
 });

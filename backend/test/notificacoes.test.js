@@ -154,6 +154,36 @@ test('cadastra paciente no MySQL e vincula seu ID a uma notificação', async ()
             sexo: 'FEMININO',
         });
 
+        const headers = {
+            Cookie: cookies.get('TECNICO'),
+            'Content-Type': 'application/json',
+        };
+        const rotaPaciente = base + '/api/pacientes';
+        const consulta = await fetch(`${rotaPaciente}/${id}`, { headers });
+        assert.equal(consulta.status, 200);
+        assert.equal((await consulta.json()).paciente.id, id);
+
+        const edicao = await fetch(`${rotaPaciente}/${id}`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({
+                nome: 'Paciente editado pela API',
+                dataDeNascimento: '2000-01-01',
+                sexo: 'F',
+            }),
+        });
+        assert.equal(edicao.status, 200);
+
+        const busca = await fetch(
+            rotaPaciente + '?busca=Paciente%20editado%20pela%20API&limite=1',
+            { headers }
+        );
+        assert.equal(busca.status, 200);
+        const { pacientes } = await busca.json();
+        assert.equal(pacientes.length, 1);
+        assert.equal(pacientes[0].id, id);
+        assert.equal(pacientes[0].nome, 'Paciente editado pela API');
+
         const notificacao = await requisitar('POST', {
             body: dadosNotificacao({ paciente_id: id }),
         });

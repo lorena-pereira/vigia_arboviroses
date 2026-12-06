@@ -27,15 +27,18 @@ function traduzirDuplicidade(erro) {
  * o que permite testar sem MySQL.
  */
 export function criarPacienteService(repositorio, opcoes = {}) {
-    async function garantirUnicidade(dados) {
+    async function garantirUnicidade(dados, excetoId) {
         const erros = {};
 
-        if (dados.cpf && (await repositorio.buscarPacientePorCpf(dados.cpf))) {
+        if (
+            dados.cpf &&
+            (await repositorio.buscarPacientePorCpf(dados.cpf, excetoId))
+        ) {
             erros.cpf = MENSAGEM_CPF;
         }
         if (
             dados.cartao_sus &&
-            (await repositorio.buscarPacientePorCns(dados.cartao_sus))
+            (await repositorio.buscarPacientePorCns(dados.cartao_sus, excetoId))
         ) {
             erros.cartao_sus = MENSAGEM_CNS;
         }
@@ -44,6 +47,16 @@ export function criarPacienteService(repositorio, opcoes = {}) {
     }
 
     return {
+        async atualizar(id, corpo) {
+            const dados = validarDadosPaciente(corpo, opcoes);
+            await garantirUnicidade(dados, id);
+            try {
+                return await repositorio.atualizarPaciente(id, dados);
+            } catch (erro) {
+                throw traduzirDuplicidade(erro);
+            }
+        },
+
         async cadastrar(corpo) {
             const dados = validarDadosPaciente(corpo, opcoes);
             await garantirUnicidade(dados);

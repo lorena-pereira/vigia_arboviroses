@@ -63,7 +63,7 @@ const login = async (perfil) => {
 const get = (p, cookie) =>
     fetch(base + p, { headers: cookie ? { Cookie: cookie } : {} });
 
-// Status esperado: 403 = barrado pelo perfil; 404 = rota ainda não existe;
+// Status esperado: 403 = barrado pelo perfil;
 // 200 = rota implementada e disponível para o Administrador.
 const MATRIZ = {
     '/api/usuarios': {
@@ -74,7 +74,7 @@ const MATRIZ = {
     },
     '/api/pacientes': {
         ADMINISTRADOR: 403,
-        TECNICO: 404,
+        TECNICO: 200,
         GESTOR: 403,
         ENDEMIAS: 403,
     },

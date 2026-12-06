@@ -158,3 +158,10 @@ A documentação do Vigia Arboviroses está organizada na pasta `docs/`, separad
 - `config/`: arquivos de configuração.
 - `docs/`: documentação técnica, tarefas e relatórios.
 - `.github/workflows/`: automações do GitHub Actions.
+
+A listagem usa `GET /api/pacientes` com `pagina` (padrão 1), `limite`
+(padrão 50, máximo 100) e `busca` por nome, CPF ou CNS. Os filtros
+`cpf` e `cns` fazem busca exata. A resposta informa `tem_proxima_pagina`.
+Use `GET /api/pacientes/:id` para consultar o cadastro e
+`PUT /api/pacientes/:id` para editar com as mesmas validações de criação.
+Omissões de telefone e endereço preservam os valores atuais.

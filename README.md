@@ -104,6 +104,19 @@ Para confirmar um caso, envie a classificação do agravo (`DENGUE`, `DENGUE_COM
 
 O campo `exames`, quando enviado, representa a lista completa desejada. Envie `id` e `tipo_exame` para manter ou editar um exame existente, ou apenas `tipo_exame` e os campos opcionais para adicionar um novo. Omitir `exames` preserva a lista, e enviar `[]` a limpa. Cada exame pode conter `data_solicitacao`, `data_coleta`, `data_resultado`, `resultado`, `numero_requisicao_gal`, `situacao_exame` e `observacao`. A atualização do caso e dos exames ocorre em uma única transação.
 
+Na listagem, combine filtros em `GET /api/notificacoes`. A resposta inclui
+`total` de casos com os filtros aplicados, mesmo quando a página não tem resultados.
+Para limpar os filtros, faça uma nova requisição sem esses parâmetros e volte à página 1.
+
+| Parâmetros | Aplicação |
+| --- | --- |
+| `bairro_id` | Bairro do endereço da notificação, com o bairro do paciente como alternativa quando o primeiro não está cadastrado. |
+| `unidade_id`, `agravo_id` | Unidade notificadora e agravo, por ID. |
+| `data_inicio`, `data_fim` | Período inclusivo pela data da notificação, no formato `AAAA-MM-DD`. |
+| `idade_min`, `idade_max` | Idade em anos completos na data da notificação, entre 0 e 150. Casos sem data de nascimento ficam fora ao usar esse filtro. |
+| `semana_epidemiologica`, `ano_epidemiologico` | Semana (1 a 53) e ano epidemiológico calculados pela data dos primeiros sintomas. |
+| `status` | `CONFIRMADO`, `DESCARTADO` ou `SEM_CLASSIFICACAO` (casos cujo status é `null`). |
+
 ## Arquitetura do backend
 
 - `src/routes`: definição de endpoints.

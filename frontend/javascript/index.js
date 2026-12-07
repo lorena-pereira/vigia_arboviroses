@@ -1,5 +1,4 @@
 ﻿document.addEventListener('DOMContentLoaded', async () => {
-
     const perfilLabels = {
         admin: 'Administrador',
         municipio: 'Município',

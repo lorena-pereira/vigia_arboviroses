@@ -12,9 +12,15 @@ const contaBloqueio = {
 };
 
 before(async () => {
-    await db.execute('DELETE FROM TentativaLogin WHERE email_tentado = ?', [contaBloqueio.usuario]);
-    await db.execute('DELETE FROM BloqueioLogin WHERE login = ?', [contaBloqueio.usuario]);
-    await db.execute('DELETE FROM Usuario WHERE login = ?', [contaBloqueio.usuario]);
+    await db.execute('DELETE FROM TentativaLogin WHERE email_tentado = ?', [
+        contaBloqueio.usuario,
+    ]);
+    await db.execute('DELETE FROM BloqueioLogin WHERE login = ?', [
+        contaBloqueio.usuario,
+    ]);
+    await db.execute('DELETE FROM Usuario WHERE login = ?', [
+        contaBloqueio.usuario,
+    ]);
     await db.execute(
         `INSERT INTO Usuario (nome, email, perfil, ativo, login, senha_hash, deve_trocar_senha)
          SELECT 'Admin Bloqueio Teste', 'teste_login_bloqueio@teste.local', perfil, TRUE, ?, senha_hash, FALSE
@@ -24,9 +30,15 @@ before(async () => {
 });
 
 after(async () => {
-    await db.execute('DELETE FROM TentativaLogin WHERE email_tentado = ?', [contaBloqueio.usuario]);
-    await db.execute('DELETE FROM BloqueioLogin WHERE login = ?', [contaBloqueio.usuario]);
-    await db.execute('DELETE FROM Usuario WHERE login = ?', [contaBloqueio.usuario]);
+    await db.execute('DELETE FROM TentativaLogin WHERE email_tentado = ?', [
+        contaBloqueio.usuario,
+    ]);
+    await db.execute('DELETE FROM BloqueioLogin WHERE login = ?', [
+        contaBloqueio.usuario,
+    ]);
+    await db.execute('DELETE FROM Usuario WHERE login = ?', [
+        contaBloqueio.usuario,
+    ]);
 });
 
 let server, base;
@@ -67,8 +79,12 @@ after(async () => {
 });
 
 beforeEach(async () => {
-    await db.execute('DELETE FROM TentativaLogin WHERE email_tentado = ?', [contaBloqueio.usuario]);
-    await db.execute('DELETE FROM BloqueioLogin WHERE login = ?', [contaBloqueio.usuario]);
+    await db.execute('DELETE FROM TentativaLogin WHERE email_tentado = ?', [
+        contaBloqueio.usuario,
+    ]);
+    await db.execute('DELETE FROM BloqueioLogin WHERE login = ?', [
+        contaBloqueio.usuario,
+    ]);
 });
 
 const loginComCookie = async () => {
@@ -94,7 +110,12 @@ test('credenciais corretas -> 200, perfil e redirect ao dashboard', async () => 
     const r = await post(contaBloqueio);
     assert.equal(r.status, 200);
     assert.equal(r.data.profile, 'admin');
-    assert.equal(r.data.redirect, r.data.user.exigeTrocaSenha ? '/html/troca-obrigatoria-senha.html' : '/index.html');
+    assert.equal(
+        r.data.redirect,
+        r.data.user.exigeTrocaSenha
+            ? '/html/troca-obrigatoria-senha.html'
+            : '/index.html'
+    );
 });
 
 test('login envia cookie httpOnly com SameSite=Lax e persiste sessÃ£o no MySQL', async () => {
@@ -127,30 +148,39 @@ test('campos vazios -> 400', async () => {
 test('bloqueia na 5a tentativa errada e recusa mesmo com a senha certa', async () => {
     for (let i = 1; i <= 4; i++) {
         assert.equal(
-            (await post({ usuario: contaBloqueio.usuario, senha: 'errada' })).status,
+            (await post({ usuario: contaBloqueio.usuario, senha: 'errada' }))
+                .status,
             401,
             `tentativa ${i}`
         );
     }
-    const quinta = await post({ usuario: contaBloqueio.usuario, senha: 'errada' });
+    const quinta = await post({
+        usuario: contaBloqueio.usuario,
+        senha: 'errada',
+    });
     assert.equal(quinta.status, 429);
     assert.equal(quinta.data.bloqueado, true);
-    assert.equal(
-        (await post(contaBloqueio)).status,
-        429
-    );
+    assert.equal((await post(contaBloqueio)).status, 429);
 });
 
 test('apos os 15 min o bloqueio expira', async () => {
     for (let i = 0; i < 5; i++)
         await post({ usuario: contaBloqueio.usuario, senha: 'errada' });
-    await db.execute('UPDATE BloqueioLogin SET bloqueado_ate = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE login = ?', [contaBloqueio.usuario]);
-    assert.equal(
-        (await post(contaBloqueio)).status,
-        200
+    await db.execute(
+        'UPDATE BloqueioLogin SET bloqueado_ate = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE login = ?',
+        [contaBloqueio.usuario]
     );
-    const [[estadoBloqueio]] = await db.execute('SELECT falhas, bloqueado_ate FROM BloqueioLogin WHERE login = ?', [contaBloqueio.usuario]);
-    assert.equal(!estadoBloqueio || (estadoBloqueio.falhas === 0 && estadoBloqueio.bloqueado_ate === null), true);
+    assert.equal((await post(contaBloqueio)).status, 200);
+    const [[estadoBloqueio]] = await db.execute(
+        'SELECT falhas, bloqueado_ate FROM BloqueioLogin WHERE login = ?',
+        [contaBloqueio.usuario]
+    );
+    assert.equal(
+        !estadoBloqueio ||
+            (estadoBloqueio.falhas === 0 &&
+                estadoBloqueio.bloqueado_ate === null),
+        true
+    );
 });
 
 test('login certo no meio zera o contador', async () => {
@@ -159,7 +189,8 @@ test('login certo no meio zera o contador', async () => {
     await post(contaBloqueio);
     for (let i = 0; i < 4; i++)
         assert.equal(
-            (await post({ usuario: contaBloqueio.usuario, senha: 'errada' })).status,
+            (await post({ usuario: contaBloqueio.usuario, senha: 'errada' }))
+                .status,
             401
         );
 });

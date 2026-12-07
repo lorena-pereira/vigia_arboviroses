@@ -33,7 +33,9 @@ export const sessionMiddleware = session({
     name: SESSION_COOKIE_NAME,
     secret:
         process.env.SESSION_SECRET ||
-        (process.env.NODE_ENV !== 'production' ? 'dev-secret-local' : undefined),
+        (process.env.NODE_ENV !== 'production'
+            ? 'dev-secret-local'
+            : undefined),
     store: sessionStore,
     resave: false,
     saveUninitialized: false,

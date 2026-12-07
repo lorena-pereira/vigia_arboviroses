@@ -36,8 +36,7 @@ after(async () => {
     await db.end();
 });
 
-beforeEach(async () => {
-});
+beforeEach(async () => {});
 
 const get = (p, cookie) =>
     fetch(base + p, {

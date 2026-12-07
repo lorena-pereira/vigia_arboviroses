@@ -38,8 +38,7 @@ after(async () => {
     await db.end();
 });
 
-beforeEach(async () => {
-});
+beforeEach(async () => {});
 
 const CONTAS = {
     ADMINISTRADOR: CONTAS_TESTE.ADMINISTRADOR,

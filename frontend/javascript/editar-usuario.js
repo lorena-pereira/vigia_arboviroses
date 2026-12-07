@@ -1,6 +1,9 @@
-﻿document.addEventListener('DOMContentLoaded', async () => {
+﻿
+document.addEventListener('DOMContentLoaded', async () => {
     const sessao = await window.inicializarAutenticacao();
+
     if (!sessao) return;
+
     if (sessao.perfil !== 'admin' && sessao.perfil !== 'ADMINISTRADOR') {
         window.location.replace('/index.html');
         return;
@@ -9,6 +12,7 @@
     const params = new URLSearchParams(window.location.search);
     const usuario = params.get('usuario');
     const modo = params.get('modo');
+
     if (!usuario) {
         window.location.replace('/usuarios.html');
         return;
@@ -21,6 +25,7 @@
     const perfilInput = document.getElementById('edit-perfil');
     const ativoInput = document.getElementById('edit-ativo');
     const forceResetInput = document.getElementById('force-reset');
+
     let savedSnapshot = null;
 
     function showToast(message, success = true) {
@@ -53,7 +58,9 @@
 
     function isDirty() {
         if (!savedSnapshot) return false;
+
         const current = getSnapshot();
+
         return Object.keys(savedSnapshot).some(
             (key) => savedSnapshot[key] !== current[key]
         );
@@ -63,10 +70,13 @@
         'click',
         (event) => {
             const link = event.target.closest('a');
+
             if (!link) return;
+
             if (isDirty()) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
+
                 alert(
                     'Você possui alterações não salvas. Salve as alterações antes de acessar outro item do menu.'
                 );
@@ -80,13 +90,20 @@
             `/api/usuarios/${encodeURIComponent(usuario)}`,
             { credentials: 'same-origin' }
         );
+
         const data = await response.json();
+
         if (!response.ok) throw new Error(data.message);
+
         const currentUser = data.user;
 
         nomeInput.value = currentUser.nome;
-        document.getElementById('edit-usuario').value = currentUser.usuario;
+
+        document.getElementById('edit-usuario').value =
+            currentUser.usuario;
+
         emailInput.value = currentUser.email;
+
         perfilInput.value =
             {
                 admin: 'ADMINISTRADOR',
@@ -94,16 +111,24 @@
                 agente_vigilancia_epidemiologica: 'TECNICO',
                 agente_combate_endemias: 'ENDEMIAS',
             }[currentUser.perfil] || currentUser.perfil;
+
         ativoInput.checked = currentUser.ativo;
         forceResetInput.checked = currentUser.exigeTrocaSenha;
+
         document.getElementById('edit-avatar').textContent = initials(
             currentUser.nome
         );
-        document.getElementById('edit-name').textContent = currentUser.nome;
-        document.getElementById('edit-login').textContent = currentUser.email;
+
+        document.getElementById('edit-name').textContent =
+            currentUser.nome;
+
+        document.getElementById('edit-login').textContent =
+            currentUser.email;
 
         updateStatus();
+
         savedSnapshot = getSnapshot();
+
         if (modo === 'senha') {
             setTimeout(
                 () =>
@@ -121,7 +146,9 @@
         const status = document.getElementById('account-status');
         const active = ativoInput.checked;
         const pending = forceResetInput.checked;
+
         status.className = 'account-status';
+
         if (!active) {
             status.textContent = 'Inativo';
             status.classList.add('inactive');
@@ -131,6 +158,7 @@
         } else {
             status.textContent = 'Ativo';
         }
+
         document.getElementById('deactivate-label').textContent = active
             ? 'Desativar operador'
             : 'Ativar operador';
@@ -151,6 +179,7 @@
             const lowers = 'abcdefghijkmnpqrstuvwxyz';
             const nums = '23456789';
             const specials = '@#$%!&*';
+
             const temporaryPassword =
                 'Vigia@' +
                 chars[Math.floor(Math.random() * chars.length)] +
@@ -168,11 +197,18 @@
                         body: JSON.stringify({ senha: temporaryPassword }),
                     }
                 );
+
                 const data = await response.json();
+
                 if (!response.ok) throw new Error(data.message);
+
                 forceResetInput.checked = true;
                 updateStatus();
-                if (savedSnapshot) savedSnapshot.exigeTrocaSenha = true;
+
+                if (savedSnapshot) {
+                    savedSnapshot.exigeTrocaSenha = true;
+                }
+
                 showToast(`Senha provisória: ${temporaryPassword}`);
             } catch (error) {
                 showToast(error.message, false);
@@ -181,6 +217,7 @@
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
+
         const payload = {
             nome: nomeInput.value.trim(),
             email: emailInput.value.trim(),
@@ -188,6 +225,7 @@
             ativo: ativoInput.checked,
             exigeTrocaSenha: forceResetInput.checked,
         };
+
         try {
             const response = await fetch(
                 `/api/usuarios/${encodeURIComponent(usuario)}`,
@@ -198,11 +236,19 @@
                     body: JSON.stringify(payload),
                 }
             );
+
             const data = await response.json();
+
             if (!response.ok) throw new Error(data.message);
+
             savedSnapshot = getSnapshot();
+
             showToast(data.message);
-            setTimeout(() => window.location.replace('/usuarios.html'), 900);
+
+            setTimeout(
+                () => window.location.replace('/usuarios.html'),
+                900
+            );
         } catch (error) {
             showToast(error.message, false);
         }
@@ -212,11 +258,12 @@
         .getElementById('logout-btn')
         ?.addEventListener('click', async (event) => {
             event.preventDefault();
+
             await fetch('/logout', {
                 method: 'POST',
                 credentials: 'same-origin',
             });
-            localStorage.removeItem('usuarioLogado');
+
             window.location.replace('/html/login.html');
         });
 });

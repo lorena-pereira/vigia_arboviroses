@@ -1,70 +1,93 @@
-import { randomUUID } from 'crypto';
+
 import { Router } from 'express';
-import { SESSION_TIMEOUT_MS, sessions } from '../sessionStore.js';
+import { SESSION_TIMEOUT_MS } from '../sessionStore.js';
 import { autenticar } from '../services/authService.js';
 
 const router = Router();
 
-const createSessionCookie = (sessionId) =>
-    `sessionId=${sessionId}; Path=/; HttpOnly; SameSite=Lax; Max-Age=1800`;
+function regenerarSessao(req) {
+    return new Promise((resolve, reject) => {
+        req.session.regenerate((error) => {
+            if (error) return reject(error);
+            resolve();
+        });
+    });
+}
 
-// POST /login  { usuario, senha }
+function salvarSessao(req) {
+    return new Promise((resolve, reject) => {
+        req.session.save((error) => {
+            if (error) return reject(error);
+            resolve();
+        });
+    });
+}
+
+// POST /login
 router.post('/login', async (req, res) => {
     const usuario = String(req.body?.usuario ?? '').trim();
     const senha = String(req.body?.senha ?? '');
 
     if (!usuario || !senha) {
-        return res
-            .status(400)
-            .json({ success: false, message: 'Informe usuário e senha.' });
+        return res.status(400).json({
+            success: false,
+            message: 'Informe usuário e senha.',
+        });
     }
 
     try {
-        const r = await autenticar(usuario, senha);
-        if (r.ok) {
-            const sessionId = randomUUID();
-            const session = {
-                usuario,
-                perfil: r.perfil,
-                exigeTrocaSenha: r.exigeTrocaSenha,
-                createdAt: Date.now(),
-                expiresAt: Date.now() + SESSION_TIMEOUT_MS,
-            };
+        const resultado = await autenticar(usuario, senha);
 
-            sessions.set(sessionId, session);
+        if (!resultado.ok) {
+            if (resultado.motivo === 'bloqueado') {
+                const minutos = resultado.minutosRestantes;
 
-            res.setHeader('Set-Cookie', createSessionCookie(sessionId));
+                return res.status(429).json({
+                    success: false,
+                    bloqueado: true,
+                    message: `Muitas tentativas. Tente novamente em ${minutos} minuto(s).`,
+                });
+            }
 
-            return res.status(200).json({
-                success: true,
-                message: 'Login validado',
-                profile: r.perfil,
-                user: {
-                    nome: usuario,
-                    perfil: r.perfil,
-                    exigeTrocaSenha: Boolean(r.exigeTrocaSenha),
-                },
-                redirect: r.exigeTrocaSenha
-                    ? '/html/troca-obrigatoria-senha.html'
-                    : '/index.html',
-            });
-        }
-
-        if (r.motivo === 'bloqueado') {
-            const minutos = r.minutosRestantes;
-            return res.status(429).json({
+            return res.status(401).json({
                 success: false,
-                bloqueado: true,
-                message: `Muitas tentativas. Tente novamente em ${minutos} minuto${minutos === 1 ? '' : 's'}.`,
+                message: 'Usuário ou senha inválidos.',
             });
         }
 
-        // mensagem generica: nao diz se o erro foi no usuario ou na senha
-        return res
-            .status(401)
-            .json({ success: false, message: 'Usuário ou senha inválidos.' });
+        // Gera um novo identificador de sessão após autenticação.
+        await regenerarSessao(req);
+
+        const agora = Date.now();
+
+        req.session.usuario = usuario;
+        req.session.perfil = resultado.perfil;
+        req.session.exigeTrocaSenha = Boolean(
+            resultado.exigeTrocaSenha
+        );
+        req.session.createdAt = agora;
+        req.session.expiresAt = agora + SESSION_TIMEOUT_MS;
+        req.session.cookie.maxAge = SESSION_TIMEOUT_MS;
+
+        // Garante persistência antes de responder ao cliente.
+        await salvarSessao(req);
+
+        return res.status(200).json({
+            success: true,
+            message: 'Login validado',
+            profile: resultado.perfil,
+            user: {
+                nome: usuario,
+                perfil: resultado.perfil,
+                exigeTrocaSenha: Boolean(resultado.exigeTrocaSenha),
+            },
+            redirect: resultado.exigeTrocaSenha
+                ? '/html/troca-obrigatoria-senha.html'
+                : '/index.html',
+        });
     } catch (error) {
         console.error('Erro interno no login:', error);
+
         return res.status(500).json({
             success: false,
             message: 'Erro interno no servidor.',

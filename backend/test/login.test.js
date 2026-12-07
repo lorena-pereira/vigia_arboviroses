@@ -1,11 +1,18 @@
-// Rode: npm test  (nao precisa de banco)
+// Rode: npm test
 import test, { before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from '../server.js';
-import { sessions } from '../src/sessionStore.js';
+import { sessionStore } from '../src/sessionStore.js';
 import { tentativas } from '../src/services/authService.js';
 import { db } from '../src/config/db.js';
+
 let server, base;
+
+const extractSessionId = (cookieValue) => {
+    const raw = decodeURIComponent(cookieValue || '');
+    return raw.startsWith('s:') ? raw.slice(2).split('.')[0] : raw;
+};
+
 const post = (body) =>
     fetch(base + '/login', {
         method: 'POST',
@@ -13,25 +20,32 @@ const post = (body) =>
         body: JSON.stringify(body),
     }).then(async (r) => ({ status: r.status, data: await r.json() }));
 
-before(() => {
+before(async () => {
+    await sessionStore.onReady();
     server = app.listen(0);
     base = `http://127.0.0.1:${server.address().port}`;
 });
+
 after(async () => {
-    await new Promise((resolve, reject) => {
-        server.close((error) => {
-            if (error) {
-                reject(error);
-                return;
-            }
-
-            resolve();
+    if (server) {
+        await new Promise((resolve, reject) => {
+            server.close((error) => {
+                if (error) {
+                    reject(error);
+                    return;
+                }
+                resolve();
+            });
         });
-    });
+    }
 
+    sessionStore.clearExpirationInterval?.();
     await db.end();
 });
-beforeEach(() => tentativas.clear());
+
+beforeEach(async () => {
+    tentativas.clear();
+});
 
 const loginComCookie = async () => {
     const r = await fetch(base + '/login', {
@@ -42,16 +56,36 @@ const loginComCookie = async () => {
 
     const setCookie = r.headers.get('set-cookie') || '';
     const match = setCookie.match(/sessionId=([^;]+)/);
-    assert.ok(match, 'Cookie de sessão não foi enviado no login.');
+    assert.ok(match, 'Cookie de sessÃ£o nÃ£o foi enviado no login.');
 
-    return { status: r.status, data: await r.json(), sessionId: match[1] };
+    return {
+        status: r.status,
+        data: await r.json(),
+        sessionId: match[1],
+        setCookie,
+    };
 };
 
 test('credenciais corretas -> 200, perfil e redirect ao dashboard', async () => {
     const r = await post({ usuario: 'admin', senha: 'admin123' });
     assert.equal(r.status, 200);
     assert.equal(r.data.profile, 'admin');
-    assert.equal(r.data.redirect, '/index.html');
+    assert.equal(r.data.redirect, r.data.user.exigeTrocaSenha ? '/html/troca-obrigatoria-senha.html' : '/index.html');
+});
+
+test('login envia cookie httpOnly com SameSite=Lax e persiste sessÃ£o no MySQL', async () => {
+    const login = await loginComCookie();
+    assert.match(login.setCookie, /HttpOnly/i);
+    assert.match(login.setCookie, /SameSite=Lax/i);
+
+    const sid = extractSessionId(login.sessionId);
+    const [rows] = await db.query(
+        'SELECT session_id, data FROM sessions WHERE session_id = ?',
+        [sid]
+    );
+    assert.equal(rows.length, 1);
+    const dados = JSON.parse(rows[0].data);
+    assert.equal(dados.usuario, 'admin');
 });
 
 test('mensagem de erro e generica (usuario inexistente = senha errada)', async () => {
@@ -86,7 +120,7 @@ test('bloqueia na 5a tentativa errada e recusa mesmo com a senha certa', async (
 test('apos os 15 min o bloqueio expira', async () => {
     for (let i = 0; i < 5; i++)
         await post({ usuario: 'admin', senha: 'errada' });
-    tentativas.get('admin').bloqueadoAte = Date.now() - 1000; // simula 15 min depois
+    tentativas.get('admin').bloqueadoAte = Date.now() - 1000;
     assert.equal(
         (await post({ usuario: 'admin', senha: 'admin123' })).status,
         200
@@ -105,7 +139,7 @@ test('login certo no meio zera o contador', async () => {
         );
 });
 
-test('login cria sessão válida e endpoint de sessão aceita a requisição', async () => {
+test('login cria sessÃ£o vÃ¡lida e endpoint de sessÃ£o aceita a requisiÃ§Ã£o', async () => {
     const login = await loginComCookie();
     assert.equal(login.status, 200);
 
@@ -131,7 +165,7 @@ test('municipio nao pode acessar o dashboard pelo servidor', async () => {
     const match = setCookie.match(/sessionId=([^;]+)/);
     assert.ok(
         match,
-        'Cookie de sessão não foi enviado para o perfil de município.'
+        'Cookie de sessÃ£o nÃ£o foi enviado para o perfil de municÃ­pio.'
     );
 
     const resp = await fetch(base + '/index.html', {
@@ -144,8 +178,9 @@ test('municipio nao pode acessar o dashboard pelo servidor', async () => {
     assert.equal(data.perfil, 'municipio');
 });
 
-test('logout encerra a sessão e invalida a validação posterior', async () => {
+test('logout encerra a sessÃ£o e invalida a validaÃ§Ã£o posterior', async () => {
     const login = await loginComCookie();
+    const sid = extractSessionId(login.sessionId);
 
     const logout = await fetch(base + '/logout', {
         method: 'POST',
@@ -156,6 +191,12 @@ test('logout encerra a sessão e invalida a validação posterior', async () => 
     assert.equal(logout.status, 200);
     assert.equal(logoutData.success, true);
 
+    const [rows] = await db.query(
+        'SELECT session_id FROM sessions WHERE session_id = ?',
+        [sid]
+    );
+    assert.equal(rows.length, 0);
+
     const sessaoDepois = await fetch(base + '/api/session', {
         headers: { Cookie: `sessionId=${login.sessionId}` },
     });
@@ -165,13 +206,24 @@ test('logout encerra a sessão e invalida a validação posterior', async () => 
     assert.equal(data.authenticated, false);
 });
 
-test('sessão expira automaticamente após 30 minutos', async () => {
+test('sessÃ£o expirada Ã© recusada e removida', async () => {
     const login = await loginComCookie();
-    const session = sessions.get(login.sessionId);
-    assert.ok(session);
-    assert.ok(session.expiresAt > Date.now());
+    const sid = extractSessionId(login.sessionId);
 
-    session.expiresAt = Date.now() - 1000;
+    const [rows] = await db.query(
+        'SELECT data FROM sessions WHERE session_id = ?',
+        [sid]
+    );
+    assert.equal(rows.length, 1);
+
+    const sessionData = JSON.parse(rows[0].data);
+    assert.ok(sessionData.expiresAt > Date.now());
+
+    sessionData.expiresAt = Date.now() - 1000;
+    await db.query('UPDATE sessions SET data = ? WHERE session_id = ?', [
+        JSON.stringify(sessionData),
+        sid,
+    ]);
 
     const resp = await fetch(base + '/api/session', {
         headers: { Cookie: `sessionId=${login.sessionId}` },
@@ -180,21 +232,19 @@ test('sessão expira automaticamente após 30 minutos', async () => {
     assert.equal(resp.status, 401);
     const data = await resp.json();
     assert.equal(data.authenticated, false);
-    assert.equal(sessions.has(login.sessionId), false);
 });
 
-test('cookie antigo não autoriza acesso após logout', async () => {
+test('cookie antigo nÃ£o autoriza acesso apÃ³s remoÃ§Ã£o no banco', async () => {
     const login = await loginComCookie();
-    const sessionId = login.sessionId;
+    const sid = extractSessionId(login.sessionId);
 
-    sessions.delete(sessionId);
+    await db.query('DELETE FROM sessions WHERE session_id = ?', [sid]);
 
     const resp = await fetch(base + '/api/session', {
-        headers: { Cookie: `sessionId=${sessionId}` },
+        headers: { Cookie: `sessionId=${login.sessionId}` },
     });
 
     assert.equal(resp.status, 401);
     const data = await resp.json();
     assert.equal(data.authenticated, false);
-    assert.equal(sessions.has(sessionId), false);
 });

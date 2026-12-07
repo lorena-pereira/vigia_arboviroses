@@ -1,23 +1,19 @@
+
 async function validarSessao() {
     try {
         const response = await fetch('/api/session', {
             method: 'GET',
             credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+            },
         });
 
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
 
-        if (!response.ok || !data.authenticated) {
+        if (!response.ok || !data.authenticated || !data.user) {
             return null;
         }
-
-        localStorage.setItem(
-            'usuarioLogado',
-            JSON.stringify({
-                nome: data.user.nome,
-                perfil: data.user.perfil,
-            })
-        );
 
         return {
             ...data.user,
@@ -33,24 +29,54 @@ async function validarSessao() {
 window.validarSessao = validarSessao;
 
 async function inicializarAutenticacao() {
-    if (window.location.pathname.endsWith('/login.html')) {
+    const caminhoAtual = window.location.pathname;
+
+    const paginaLogin =
+        caminhoAtual === '/' ||
+        caminhoAtual.endsWith('/login.html');
+
+    const paginaTrocaSenha =
+        caminhoAtual.endsWith('/troca-obrigatoria-senha.html');
+
+    if (paginaLogin) {
         return null;
     }
 
     const usuario = await validarSessao();
 
     if (!usuario) {
-        localStorage.removeItem('usuarioLogado');
         window.location.replace('/html/login.html');
         return null;
     }
 
-    window.addEventListener('pageshow', async (event) => {
-        if (event.persisted && !(await validarSessao())) {
-            localStorage.removeItem('usuarioLogado');
-            window.location.replace('/html/login.html');
-        }
-    });
+    if (usuario.exigeTrocaSenha && !paginaTrocaSenha) {
+        window.location.replace('/html/troca-obrigatoria-senha.html');
+        return null;
+    }
+
+    if (!window.__authPageshowHandlerRegistered) {
+        window.__authPageshowHandlerRegistered = true;
+
+        window.addEventListener('pageshow', async (event) => {
+            if (!event.persisted) return;
+
+            const sessaoAtualizada = await validarSessao();
+
+            if (!sessaoAtualizada) {
+                window.location.replace('/html/login.html');
+                return;
+            }
+
+            if (
+                sessaoAtualizada.exigeTrocaSenha &&
+                !window.location.pathname.endsWith(
+                    '/troca-obrigatoria-senha.html'
+                )
+            ) {
+                window.location.replace('/html/troca-obrigatoria-senha.html');
+            }
+        });
+    }
 
     return usuario;
 }

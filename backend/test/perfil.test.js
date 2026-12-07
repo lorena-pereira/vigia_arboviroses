@@ -1,10 +1,10 @@
+import { CONTAS as CONTAS_TESTE } from '../test-support/mysql-test.js';
 // Testes da Subtask 8.2 â€” middleware de perfil. Rode: npm test
 import test, { before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { app } from '../server.js';
 import { sessionStore } from '../src/sessionStore.js';
-import { tentativas } from '../src/services/authService.js';
 import { db } from '../src/config/db.js';
 import {
     PERFIS,
@@ -39,14 +39,13 @@ after(async () => {
 });
 
 beforeEach(async () => {
-    tentativas.clear();
 });
 
 const CONTAS = {
-    ADMINISTRADOR: { usuario: 'admin', senha: 'admin123' },
-    GESTOR: { usuario: '111111', senha: '5678' },
-    TECNICO: { usuario: '1202255', senha: '1234' },
-    ENDEMIAS: { usuario: '2202308', senha: '2202308' },
+    ADMINISTRADOR: CONTAS_TESTE.ADMINISTRADOR,
+    GESTOR: CONTAS_TESTE.GESTOR,
+    TECNICO: CONTAS_TESTE.TECNICO,
+    ENDEMIAS: CONTAS_TESTE.ENDEMIAS,
 };
 
 const login = async (perfil) => {
@@ -72,7 +71,7 @@ const MATRIZ = {
     },
     '/api/pacientes': {
         ADMINISTRADOR: 403,
-        TECNICO: 404,
+        TECNICO: 200,
         GESTOR: 403,
         ENDEMIAS: 403,
     },

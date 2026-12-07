@@ -14,6 +14,7 @@ export const db = mysql.createPool({
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
+    connectTimeout: 5000,
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
@@ -29,4 +30,20 @@ export async function testarConexao() {
     } finally {
         conexao.release();
     }
+}
+
+const errosConexao = new Set([
+    'ECONNREFUSED',
+    'ECONNRESET',
+    'EHOSTUNREACH',
+    'ENETUNREACH',
+    'ENOTFOUND',
+    'EAI_AGAIN',
+    'EPIPE',
+    'ETIMEDOUT',
+    'PROTOCOL_CONNECTION_LOST',
+]);
+
+export function bancoIndisponivel(erro) {
+    return errosConexao.has(erro?.code);
 }

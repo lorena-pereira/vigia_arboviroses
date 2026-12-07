@@ -1,8 +1,6 @@
-
 (function () {
     function normalizePath(pathname) {
         const path = String(pathname || '').split('?')[0];
-
         if (
             path === '/' ||
             path === '/index.html' ||
@@ -10,7 +8,6 @@
         ) {
             return '/index.html';
         }
-
         return path.startsWith('/') ? path : `/${path}`;
     }
 
@@ -18,18 +15,14 @@
         const sidebar = document.querySelector(
             'aside.sidebar[data-shared-sidebar]'
         );
-
         if (!sidebar) return;
 
         const current = normalizePath(window.location.pathname);
-
         const isUsuariosPage =
             current === '/usuarios.html' ||
             current === '/cadastrar-usuario.html' ||
             current === '/editar-usuario.html';
-
-        const isPacientesPage =
-            current === '/cadastrar-paciente.html';
+        const isPacientesPage = current === '/cadastrar-paciente.html';
 
         sidebar.innerHTML = `
             <div class="sidebar-header">
@@ -53,11 +46,8 @@
                         </div>
                         <i data-lucide="chevron-down" class="arrow-icon"></i>
                     </button>
-
                     <div class="nav-submenu">
-                        <a href="/cadastrar-paciente.html" class="submenu-item ${isPacientesPage ? 'active' : ''}">
-                            Cadastrar Paciente
-                        </a>
+                        <a href="/cadastrar-paciente.html" class="submenu-item ${isPacientesPage ? 'active' : ''}">Cadastrar Paciente</a>
                     </div>
                 </div>
 
@@ -66,12 +56,7 @@
                     <span>Notificações</span>
                 </a>
 
-                <a
-                    href="/usuarios.html"
-                    class="nav-item ${isUsuariosPage ? 'active' : ''}"
-                    data-admin-only
-                    hidden
-                >
+                <a href="/usuarios.html" class="nav-item ${isUsuariosPage ? 'active' : ''}" data-admin-only hidden>
                     <i data-lucide="users-round"></i>
                     <span>Usuários</span>
                 </a>
@@ -88,68 +73,61 @@
         sidebar.querySelectorAll('.nav-item-toggle').forEach((button) => {
             button.addEventListener('click', () => {
                 const parentGroup = button.parentElement;
-
-                if (parentGroup) {
-                    parentGroup.classList.toggle('active');
-                }
+                if (parentGroup) parentGroup.classList.toggle('active');
             });
         });
 
         const logoutButton = sidebar.querySelector('#logout-btn');
-
         logoutButton?.addEventListener('click', async (event) => {
             event.preventDefault();
-
-            if (!window.confirm('Deseja encerrar a sessão atual?')) {
-                return;
-            }
+            if (!window.confirm('Deseja encerrar a sessão atual?')) return;
 
             try {
-                const response = await fetch('/logout', {
+                const { response } = await window.apiFetch('/logout', {
                     method: 'POST',
-                    credentials: 'same-origin',
+                    redirectOn401: false,
                 });
-
                 if (!response.ok) {
-                    throw new Error(
-                        'Não foi possível encerrar a sessão.'
-                    );
+                    throw new Error('Não foi possível encerrar a sessão.');
                 }
             } catch (error) {
                 console.error('Erro ao encerrar sessão:', error);
-
                 window.showToast?.(
                     'Não foi possível confirmar o encerramento da sessão.',
                     'error'
                 );
-
-                return;
+            } finally {
+                clearStoredSession();
+                window.location.replace('/html/login.html');
             }
-
-            sessionStorage.removeItem('sessionExpirationAt');
-            window.location.replace('/html/login.html');
         });
     }
 
     function applySidebarUser(usuario) {
         const perfil = usuario?.perfil;
-
         const isAdministrador =
-            perfil === 'admin' ||
-            perfil === 'ADMINISTRADOR';
-
+            perfil === 'admin' || perfil === 'ADMINISTRADOR';
         document.querySelectorAll('[data-admin-only]').forEach((item) => {
             item.hidden = !isAdministrador;
         });
     }
 
+    function clearStoredSession() {
+        try {
+            localStorage.removeItem('usuarioLogado');
+        } catch (error) {
+            console.error('Não foi possível limpar o usuário local.', error);
+        }
+        try {
+            sessionStorage.removeItem('sessionExpirationAt');
+        } catch (error) {
+            console.error('Não foi possível limpar a sessão local.', error);
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         renderSidebar();
-
-        if (
-            window.lucide &&
-            typeof window.lucide.createIcons === 'function'
-        ) {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
             window.lucide.createIcons();
         }
     });

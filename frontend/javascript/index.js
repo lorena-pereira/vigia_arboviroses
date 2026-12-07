@@ -1,10 +1,9 @@
+﻿document.addEventListener('DOMContentLoaded', async () => {
 
-document.addEventListener('DOMContentLoaded', async () => {
     const perfilLabels = {
         admin: 'Administrador',
         municipio: 'Município',
-        agente_vigilancia_epidemiologica:
-            'Agente de Vigilância Epidemiológica',
+        agente_vigilancia_epidemiologica: 'Agente de Vigilância Epidemiológica',
         agente_combate_endemias: 'Agente de Combate às Endemias',
     };
 
@@ -41,35 +40,24 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (roleElement) roleElement.textContent = cargo;
     };
 
-    // Obtém os dados diretamente da sessão validada pelo servidor.
     const sessaoValida = await window.inicializarAutenticacao();
 
     if (!sessaoValida) return;
 
     atualizarUsuarioTopo(sessaoValida);
-
-    // Atualiza os menus conforme o perfil autenticado.
     window.applySidebarUser?.(sessaoValida);
 
     let sessionExpirationAt =
         Date.now() + (Number(sessaoValida.expiresInMs) || 30 * 60 * 1000);
 
-    // Mantém o prazo visual da sessão ao navegar pelas páginas.
+    // Mantém o prazo absoluto da sessão ao navegar pelas páginas do sistema.
     const storedExpirationAt = Number(
         sessionStorage.getItem('sessionExpirationAt') || 0
     );
-
     if (storedExpirationAt > Date.now()) {
-        sessionExpirationAt = Math.min(
-            sessionExpirationAt,
-            storedExpirationAt
-        );
+        sessionExpirationAt = Math.min(sessionExpirationAt, storedExpirationAt);
     }
-
-    sessionStorage.setItem(
-        'sessionExpirationAt',
-        String(sessionExpirationAt)
-    );
+    sessionStorage.setItem('sessionExpirationAt', String(sessionExpirationAt));
 
     const userProfile = document.querySelector('.user-profile');
     let sessionTimer = document.getElementById('session-timer');
@@ -84,7 +72,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         userProfile.appendChild(sessionTimer);
     }
 
-    // Restringe a visualização do perfil Município.
     if (sessaoValida.perfil === 'municipio') {
         const sidebarNav = document.querySelector('.sidebar-nav');
         const dashboardContent = document.querySelector('.dashboard-content');
@@ -93,27 +80,28 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (dashboardContent) dashboardContent.style.display = 'none';
     }
 
-    // Encerra a sessão no servidor e retorna à tela de login.
     const encerrarSessao = async () => {
         try {
-            await fetch('/logout', {
+            const { response } = await window.apiFetch('/logout', {
                 method: 'POST',
-                credentials: 'same-origin',
+                redirectOn401: false,
             });
+            if (!response.ok) {
+                throw new Error('O servidor não confirmou o encerramento.');
+            }
         } catch (error) {
             console.error('Erro ao encerrar sessão:', error);
+        } finally {
+            sessionStorage.removeItem('sessionExpirationAt');
+            localStorage.removeItem('usuarioLogado');
+            window.location.replace('/html/login.html');
         }
-
-        sessionStorage.removeItem('sessionExpirationAt');
-        window.location.replace('/html/login.html');
     };
 
     let alertaSessaoExibido = false;
 
-    // Exibe o aviso quando faltarem cinco minutos para a sessão expirar.
     const exibirAvisoSessao = async () => {
         if (alertaSessaoExibido) return;
-
         alertaSessaoExibido = true;
 
         const renovar = window.confirm(
@@ -123,52 +111,47 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!renovar) return;
 
         try {
-            const response = await fetch('/api/session/renew', {
-                method: 'POST',
-                credentials: 'same-origin',
-            });
+            const { response, data } = await window.apiFetch(
+                '/api/session/renew',
+                {
+                    method: 'POST',
+                    redirectOn401: false,
+                }
+            );
 
-            const data = await response.json();
-
-            if (!response.ok || !data.authenticated) {
+            if (!response.ok || !data?.authenticated) {
                 await encerrarSessao();
                 return;
             }
 
             sessionExpirationAt = Date.now() + Number(data.expiresInMs);
-
             sessionStorage.setItem(
                 'sessionExpirationAt',
                 String(sessionExpirationAt)
             );
-
             alertaSessaoExibido = false;
-
-            window.alert('Sessão renovada com sucesso!');
+            if (window.showToast) {
+                window.showToast('Sessão renovada com sucesso!', 'success');
+            }
         } catch (error) {
             console.error('Erro ao renovar sessão:', error);
-            window.alert('Não foi possível renovar a sessão.');
+            if (window.showToast) {
+                window.showToast('Não foi possível renovar a sessão.', 'error');
+            }
         }
     };
 
-    // Atualiza o contador visual a cada segundo.
     const atualizarTimerSessao = () => {
-        const remainingMs = Math.max(
-            0,
-            sessionExpirationAt - Date.now()
-        );
-
+        const remainingMs = Math.max(0, sessionExpirationAt - Date.now());
         const totalSeconds = Math.ceil(remainingMs / 1000);
         const minutes = Math.floor(totalSeconds / 60);
         const seconds = totalSeconds % 60;
 
         if (sessionTimer) {
-            sessionTimer.textContent =
-                `Sessão: ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            sessionTimer.textContent = `Sessão: ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 
             if (remainingMs <= 5 * 60 * 1000) {
                 void exibirAvisoSessao();
-
                 sessionTimer.style.color = '#b91c1c';
                 sessionTimer.style.borderColor = '#fecaca';
                 sessionTimer.style.background = '#fef2f2';
@@ -186,24 +169,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
 
     let timerInterval = null;
-
     atualizarTimerSessao();
     timerInterval = setInterval(atualizarTimerSessao, 1000);
-
-    // Botão de logout.
-    const logoutBtn = document.getElementById('logout-btn');
-
-    if (logoutBtn) {
-        logoutBtn.addEventListener('click', async (e) => {
-            e.preventDefault();
-
-            const confirmar = window.confirm(
-                'Deseja encerrar a sessão atual?'
-            );
-
-            if (!confirmar) return;
-
-            await encerrarSessao();
-        });
-    }
 });

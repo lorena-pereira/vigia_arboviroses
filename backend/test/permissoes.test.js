@@ -1,19 +1,19 @@
+import { CONTAS as CONTAS_TESTE } from '../test-support/mysql-test.js';
 // testes HTTP de autorizaÃ§Ã£o por perfil
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from '../server.js';
 import { sessionStore } from '../src/sessionStore.js';
-import { tentativas } from '../src/services/authService.js';
 import { db } from '../src/config/db.js';
 
 let server;
 let base;
 
 const CONTAS = {
-    ADMINISTRADOR: { usuario: 'admin', senha: 'admin123' },
-    GESTOR: { usuario: '111111', senha: '5678' },
-    TECNICO: { usuario: '1202255', senha: '1234' },
-    ENDEMIAS: { usuario: '2202308', senha: '2202308' },
+    ADMINISTRADOR: CONTAS_TESTE.ADMINISTRADOR,
+    GESTOR: CONTAS_TESTE.GESTOR,
+    TECNICO: CONTAS_TESTE.TECNICO,
+    ENDEMIAS: CONTAS_TESTE.ENDEMIAS,
 };
 
 const cookiesPorPerfil = {};
@@ -56,7 +56,6 @@ async function fazerLogin(perfil) {
 
 before(async () => {
     await sessionStore.onReady();
-    tentativas.clear();
 
     await new Promise((resolve) => {
         server = app.listen(0, '127.0.0.1', resolve);

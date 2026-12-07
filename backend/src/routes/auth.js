@@ -1,7 +1,8 @@
-
+import { bancoIndisponivel } from '../config/db.js';
 import { Router } from 'express';
 import { SESSION_TIMEOUT_MS } from '../sessionStore.js';
 import { autenticar } from '../services/authService.js';
+import { criarLimiteLogin } from '../middlewares/loginRateLimit.js';
 
 const router = Router();
 
@@ -23,10 +24,11 @@ function salvarSessao(req) {
     });
 }
 
-// POST /login
-router.post('/login', async (req, res) => {
-    const usuario = String(req.body?.usuario ?? '').trim();
-    const senha = String(req.body?.senha ?? '');
+// POST /login  { usuario, senha }
+router.post('/login', criarLimiteLogin(), async (req, res) => {
+    const usuario =
+        typeof req.body?.usuario === 'string' ? req.body.usuario.trim() : '';
+    const senha = typeof req.body?.senha === 'string' ? req.body.senha : '';
 
     if (!usuario || !senha) {
         return res.status(400).json({
@@ -35,8 +37,15 @@ router.post('/login', async (req, res) => {
         });
     }
 
+    if ([...usuario].length > 50) {
+        return res.status(400).json({
+            success: false,
+            message: 'Informe usuário e senha válidos.',
+        });
+    }
+
     try {
-        const resultado = await autenticar(usuario, senha);
+        const resultado = await autenticar(usuario, senha, req.ip);
 
         if (!resultado.ok) {
             if (resultado.motivo === 'bloqueado') {
@@ -62,9 +71,7 @@ router.post('/login', async (req, res) => {
 
         req.session.usuario = usuario;
         req.session.perfil = resultado.perfil;
-        req.session.exigeTrocaSenha = Boolean(
-            resultado.exigeTrocaSenha
-        );
+        req.session.exigeTrocaSenha = Boolean(resultado.exigeTrocaSenha);
         req.session.createdAt = agora;
         req.session.expiresAt = agora + SESSION_TIMEOUT_MS;
         req.session.cookie.maxAge = SESSION_TIMEOUT_MS;
@@ -86,6 +93,14 @@ router.post('/login', async (req, res) => {
                 : '/index.html',
         });
     } catch (error) {
+        if (bancoIndisponivel(error)) {
+            return res.status(503).json({
+                success: false,
+                message:
+                    'Banco de dados temporariamente indisponível. Tente novamente em instantes.',
+            });
+        }
+
         console.error('Erro interno no login:', error);
 
         return res.status(500).json({

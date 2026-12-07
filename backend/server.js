@@ -1,4 +1,3 @@
-
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
@@ -27,6 +26,7 @@ import {
     atualizarSenhaHash,
 } from './src/repositories/userRepository.js';
 
+import notificacoesRoutes from './src/routes/notificacoes.js';
 import pacientesRoutes from './src/routes/pacientes.js';
 import usuariosRoutes from './src/routes/usuarios.js';
 
@@ -51,10 +51,7 @@ app.use(requirePageAuth);
 
 // Restrição do dashboard para o perfil município.
 app.use((req, res, next) => {
-    if (
-        req.path !== '/index.html' &&
-        req.path !== '/html/index.html'
-    ) {
+    if (req.path !== '/index.html' && req.path !== '/html/index.html') {
         return next();
     }
 
@@ -90,10 +87,7 @@ app.get('/api/session', (req, res) => {
         });
     }
 
-    const remainingMs = Math.max(
-        0,
-        Number(sessao.expiresAt) - Date.now()
-    );
+    const remainingMs = Math.max(0, Number(sessao.expiresAt) - Date.now());
 
     return res.status(200).json({
         authenticated: true,
@@ -134,12 +128,14 @@ app.use(authRoutes);
 // Todas as APIs seguintes exigem sessão válida.
 app.use('/api', requireAuth);
 
-// Troca da própria senha para qualquer usuário autenticado.
+// Troca da própria senha: disponível para qualquer perfil autenticado.
 app.post('/api/usuarios/trocar-senha', async (req, res, next) => {
-    const senhaAtual = String(req.body?.senhaAtual ?? '');
-    const novaSenha = String(req.body?.novaSenha ?? '');
+    const senhaAtual =
+        typeof req.body?.senhaAtual === 'string' ? req.body.senhaAtual : '';
+    const novaSenha =
+        typeof req.body?.novaSenha === 'string' ? req.body.novaSenha : '';
 
-    if (!senhaAtual || !novaSenha) {
+    if (!req.session?.usuario || !senhaAtual || !novaSenha) {
         return res.status(400).json({
             success: false,
             message: 'Informe a senha atual e a nova senha.',
@@ -167,7 +163,6 @@ app.post('/api/usuarios/trocar-senha', async (req, res, next) => {
         }
 
         const novoHash = await bcrypt.hash(novaSenha, 12);
-
         const atualizado = await atualizarSenhaHash(
             req.session.usuario,
             novoHash
@@ -195,10 +190,9 @@ app.post('/api/usuarios/trocar-senha', async (req, res, next) => {
     }
 });
 
-// Controle de permissões.
+// Controle de permissões por prefixo.
 app.use('/api/pacientes', requireRole(PERFIS.TECNICO));
-
-// Gestão de usuários: somente administrador.
+app.use('/api/notificacoes', requireRole(PERFIS.TECNICO), notificacoesRoutes);
 app.use('/api/usuarios', requireRole(PERFIS.ADMINISTRADOR));
 
 app.use(pacientesRoutes);
@@ -230,7 +224,20 @@ app.get('/cadastrar-paciente.html', (req, res) => {
     );
 });
 
-// Inicialização do servidor.
+app.get('/usuarios.html', (req, res) => {
+    res.sendFile(path.join(__dirname, '../frontend/html/usuarios.html'));
+});
+
+app.get('/cadastrar-usuario.html', (req, res) => {
+    res.sendFile(
+        path.join(__dirname, '../frontend/html/cadastrar-usuario.html')
+    );
+});
+
+app.get('/editar-usuario.html', (req, res) => {
+    res.sendFile(path.join(__dirname, '../frontend/html/editar-usuario.html'));
+});
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const port = process.env.PORT || 3000;
 

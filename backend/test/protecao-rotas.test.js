@@ -1,10 +1,10 @@
+import { CONTAS } from '../test-support/mysql-test.js';
 // Testes da Subtask 7.3 — proteção de rotas e páginas. Rode: npm test
 import test, { before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { app } from '../server.js';
 import { sessionMiddleware, sessionStore } from '../src/sessionStore.js';
-import { tentativas } from '../src/services/authService.js';
 import { requireAuth } from '../src/middlewares/requireAuth.js';
 import { db } from '../src/config/db.js';
 
@@ -37,7 +37,6 @@ after(async () => {
 });
 
 beforeEach(async () => {
-    tentativas.clear();
 });
 
 const get = (p, cookie) =>
@@ -50,7 +49,7 @@ const login = async () => {
     const r = await fetch(base + '/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ usuario: 'admin', senha: 'admin123' }),
+        body: JSON.stringify(CONTAS.ADMINISTRADOR),
     });
     const m = (r.headers.get('set-cookie') || '').match(/sessionId=([^;]+)/);
     assert.ok(m, 'login não devolveu cookie de sessão');

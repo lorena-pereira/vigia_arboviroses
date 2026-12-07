@@ -1,18 +1,12 @@
-
 async function validarSessao() {
     try {
-        const response = await fetch('/api/session', {
-            method: 'GET',
-            credentials: 'same-origin',
-            headers: {
-                Accept: 'application/json',
-            },
+        const { response, data } = await window.apiFetch('/api/session', {
+            redirectOn401: false,
         });
 
-        const data = await response.json().catch(() => ({}));
-
-        if (!response.ok || !data.authenticated || !data.user) {
-            return null;
+        if (response.status === 401) return null;
+        if (!response.ok || !data?.authenticated || !data?.user) {
+            throw new Error('Falha ao consultar a sessão.');
         }
 
         return {
@@ -22,7 +16,11 @@ async function validarSessao() {
         };
     } catch (error) {
         console.error('Erro ao validar sessão:', error);
-        return null;
+        window.showToast?.(
+            'Não foi possível verificar a sessão agora. Recarregue a página para tentar novamente.',
+            'error'
+        );
+        return undefined;
     }
 }
 
@@ -30,13 +28,11 @@ window.validarSessao = validarSessao;
 
 async function inicializarAutenticacao() {
     const caminhoAtual = window.location.pathname;
-
     const paginaLogin =
-        caminhoAtual === '/' ||
-        caminhoAtual.endsWith('/login.html');
-
-    const paginaTrocaSenha =
-        caminhoAtual.endsWith('/troca-obrigatoria-senha.html');
+        caminhoAtual === '/' || caminhoAtual.endsWith('/login.html');
+    const paginaTrocaSenha = caminhoAtual.endsWith(
+        '/troca-obrigatoria-senha.html'
+    );
 
     if (paginaLogin) {
         return null;
@@ -44,10 +40,13 @@ async function inicializarAutenticacao() {
 
     const usuario = await validarSessao();
 
-    if (!usuario) {
+    if (usuario === null) {
+        localStorage.removeItem('usuarioLogado');
         window.location.replace('/html/login.html');
         return null;
     }
+
+    if (!usuario) return null;
 
     if (usuario.exigeTrocaSenha && !paginaTrocaSenha) {
         window.location.replace('/html/troca-obrigatoria-senha.html');
@@ -62,13 +61,14 @@ async function inicializarAutenticacao() {
 
             const sessaoAtualizada = await validarSessao();
 
-            if (!sessaoAtualizada) {
+            if (sessaoAtualizada === null) {
+                localStorage.removeItem('usuarioLogado');
                 window.location.replace('/html/login.html');
                 return;
             }
 
             if (
-                sessaoAtualizada.exigeTrocaSenha &&
+                sessaoAtualizada?.exigeTrocaSenha &&
                 !window.location.pathname.endsWith(
                     '/troca-obrigatoria-senha.html'
                 )

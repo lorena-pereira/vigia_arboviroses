@@ -209,7 +209,7 @@ export async function atualizarPaciente(id, dados) {
 
         const enderecoId = dados.endereco
             ? await inserirEndereco(conexao, dados.endereco, atual.endereco_id)
-            : null;
+            : atual.endereco_id;
 
         await conexao.execute(
             `UPDATE Paciente SET nome = ?, cpf = ?, cartao_sus = ?,
@@ -228,11 +228,11 @@ export async function atualizarPaciente(id, dados) {
             ]
         );
 
-        await conexao.execute(
-            'DELETE FROM Telefone WHERE fk_Paciente_id = ?',
-            [id]
-        );
         if (dados.telefone) {
+            await conexao.execute(
+                'DELETE FROM Telefone WHERE fk_Paciente_id = ?',
+                [id]
+            );
             await conexao.execute(
                 'INSERT INTO Telefone (telefone, fk_Paciente_id) VALUES (?, ?)',
                 [dados.telefone, id]

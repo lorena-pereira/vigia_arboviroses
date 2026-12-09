@@ -7,9 +7,7 @@
     const descricaoFormulario = document.getElementById(
         'descricao-formulario-paciente'
     );
-    const linkVoltarLista = document.getElementById(
-        'voltar-lista-pacientes'
-    );
+    const linkVoltarLista = document.getElementById('voltar-lista-pacientes');
     const erroCarregamento = document.getElementById(
         'erro-carregamento-paciente'
     );
@@ -96,16 +94,17 @@
     }
 
     function formatarCpf(valor) {
-        const digitos = String(valor || '').replace(/\D/g, '').slice(0, 11);
+        const digitos = String(valor || '')
+            .replace(/\D/g, '')
+            .slice(0, 11);
         if (digitos.length !== 11) return digitos;
-        return digitos.replace(
-            /(\d{3})(\d{3})(\d{3})(\d{2})/,
-            '$1.$2.$3-$4'
-        );
+        return digitos.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
     }
 
     function formatarCns(valor) {
-        const digitos = String(valor || '').replace(/\D/g, '').slice(0, 15);
+        const digitos = String(valor || '')
+            .replace(/\D/g, '')
+            .slice(0, 15);
         return digitos.replace(
             /(\d{3})(\d{0,4})(\d{0,4})(\d{0,4})/,
             (_, grupo1, grupo2, grupo3, grupo4) =>
@@ -114,24 +113,22 @@
     }
 
     function formatarTelefone(valor) {
-        const digitos = String(valor || '').replace(/\D/g, '').slice(0, 11);
+        const digitos = String(valor || '')
+            .replace(/\D/g, '')
+            .slice(0, 11);
         if (digitos.length === 11) {
-            return digitos.replace(
-                /(\d{2})(\d{5})(\d{4})/,
-                '($1) $2-$3'
-            );
+            return digitos.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
         }
         if (digitos.length === 10) {
-            return digitos.replace(
-                /(\d{2})(\d{4})(\d{4})/,
-                '($1) $2-$3'
-            );
+            return digitos.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
         }
         return digitos;
     }
 
     function formatarCep(valor) {
-        const digitos = String(valor || '').replace(/\D/g, '').slice(0, 8);
+        const digitos = String(valor || '')
+            .replace(/\D/g, '')
+            .slice(0, 8);
         return digitos.length === 8
             ? digitos.replace(/(\d{5})(\d{3})/, '$1-$2')
             : digitos;
@@ -380,14 +377,11 @@
                 const endpoint = modoEdicao
                     ? `/api/pacientes/${encodeURIComponent(pacienteId)}`
                     : '/api/pacientes';
-                const { response, data } = await window.apiFetch(
-                    endpoint,
-                    {
-                        method: modoEdicao ? 'PUT' : 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(pacienteData),
-                    }
-                );
+                const { response, data } = await window.apiFetch(endpoint, {
+                    method: modoEdicao ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(pacienteData),
+                });
 
                 if (response.ok && data.success) {
                     window.showToast(

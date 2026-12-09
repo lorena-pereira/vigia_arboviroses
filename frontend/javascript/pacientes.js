@@ -26,12 +26,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const limparBusca = document.getElementById('limpar-busca-pacientes');
     const corpoTabela = document.getElementById('lista-pacientes');
     const statusLista = document.getElementById('status-lista-pacientes');
-    const botaoAnterior = document.getElementById(
-        'pagina-anterior-pacientes'
-    );
-    const botaoProxima = document.getElementById(
-        'proxima-pagina-pacientes'
-    );
+    const botaoAnterior = document.getElementById('pagina-anterior-pacientes');
+    const botaoProxima = document.getElementById('proxima-pagina-pacientes');
     const paginaAtual = document.getElementById('pagina-atual-pacientes');
     const tamanhoPagina = 20;
     const estado = { pagina: 1, busca: '', temProxima: false };
@@ -60,8 +56,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     function formatarData(valor) {
-        const partes = String(valor ?? '').slice(0, 10).split('-');
-        return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : '—';
+        const partes = String(valor ?? '')
+            .slice(0, 10)
+            .split('-');
+        return partes.length === 3
+            ? `${partes[2]}/${partes[1]}/${partes[0]}`
+            : '—';
     }
 
     function formatarSexo(valor) {
@@ -158,7 +158,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 throw new Error(
                     response.status === 403
                         ? 'A consulta de dados identificáveis é restrita à equipe técnica.'
-                        : data?.message || 'Não foi possível carregar os pacientes.'
+                        : data?.message ||
+                              'Não foi possível carregar os pacientes.'
                 );
             }
 
@@ -170,8 +171,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             paginaAtual.textContent = `Página ${estado.pagina}`;
             botaoAnterior.disabled = estado.pagina <= 1;
             botaoProxima.disabled = !estado.temProxima;
-            statusLista.textContent =
-                `${pacientes.length} paciente${pacientes.length === 1 ? '' : 's'} nesta página.`;
+            statusLista.textContent = `${pacientes.length} paciente${pacientes.length === 1 ? '' : 's'} nesta página.`;
         } catch (error) {
             mostrarLinhaVazia(error.message);
             statusLista.textContent = error.message;

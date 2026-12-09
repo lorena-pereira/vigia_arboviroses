@@ -6,11 +6,61 @@
     const telefoneInput = document.getElementById('telefone');
     const numeroSusInput = document.getElementById('numeroSus');
     const dataNascimentoInput = document.getElementById('dataDeNascimento');
-    const camposDeTexto = ['nome', 'nomeDaMae', 'racaCor', 'escolaridade'];
 
     function showWarning(message) {
         window.showToast(message, 'warning');
     }
+
+    function dataLocalISO(data) {
+        const ano = data.getFullYear();
+        const mes = String(data.getMonth() + 1).padStart(2, '0');
+        const dia = String(data.getDate()).padStart(2, '0');
+        return `${ano}-${mes}-${dia}`;
+    }
+
+    if (dataNascimentoInput) {
+        dataNascimentoInput.max = dataLocalISO(new Date());
+    }
+
+    const camposDaApi = {
+        cartao_sus: 'numeroSus',
+        data_nascimento: 'dataDeNascimento',
+        raca_cor: 'racaCor',
+        nome_mae: 'nomeDaMae',
+        ponto_de_referencia: 'pontoDeReferencia',
+        latitude: 'geoCampo1',
+        longitude: 'geoCampo2',
+        bairro_nome: 'bairroNome',
+        bairro_regiao: 'bairroRegiao',
+    };
+
+    function limparErrosVisuais() {
+        form?.querySelectorAll('[aria-invalid="true"]').forEach((campo) => {
+            campo.removeAttribute('aria-invalid');
+        });
+    }
+
+    function marcarErrosDaApi(erros) {
+        if (!erros || typeof erros !== 'object') return;
+
+        let primeiroCampo;
+        for (const chave of Object.keys(erros)) {
+            const id = camposDaApi[chave] || chave;
+            const campo = document.getElementById(id);
+            if (campo && form?.contains(campo)) {
+                campo.setAttribute('aria-invalid', 'true');
+                primeiroCampo ||= campo;
+            }
+        }
+        primeiroCampo?.focus();
+    }
+
+    form?.addEventListener('input', (event) => {
+        event.target.removeAttribute?.('aria-invalid');
+    });
+    form?.addEventListener('change', (event) => {
+        event.target.removeAttribute?.('aria-invalid');
+    });
 
     /* formatações */
 
@@ -82,53 +132,26 @@
         });
     }
 
-    // nomes
-    camposDeTexto.forEach((id) => {
-        const input = document.getElementById(id);
-        if (input) {
-            input.addEventListener('input', (e) => {
-                if (e.data && /[^a-zA-ZÀ-ÿ\s]/.test(e.data)) {
-                    showWarning(
-                        'Este campo não aceita números ou símbolos especiais.'
-                    );
-                }
-
-                let value = e.target.value.replace(/[^a-zA-ZÀ-ÿ\s]/g, '');
-                const preposicoes = ['de', 'da', 'do', 'das', 'dos', 'e'];
-
-                value = value
-                    .toLowerCase()
-                    .split(' ')
-                    .map((word) => {
-                        if (preposicoes.includes(word)) return word;
-                        return word.charAt(0).toUpperCase() + word.slice(1);
-                    })
-                    .join(' ');
-
-                e.target.value = value;
-            });
-        }
-    });
-
     // cálculo automático da idade
     if (dataNascimentoInput) {
         dataNascimentoInput.addEventListener('change', (e) => {
-            if (e.target.value) {
-                const nascimento = new Date(e.target.value);
-                const hoje = new Date();
-                let idade = hoje.getFullYear() - nascimento.getFullYear();
-                const m = hoje.getMonth() - nascimento.getMonth();
-
-                if (
-                    m < 0 ||
-                    (m === 0 && hoje.getDate() < nascimento.getDate())
-                ) {
-                    idade--;
-                }
-
-                const campoIdade = document.getElementById('idade');
-                if (campoIdade) campoIdade.value = idade >= 0 ? idade : 0;
+            const campoIdade = document.getElementById('idade');
+            if (!campoIdade) return;
+            if (!e.target.value) {
+                campoIdade.value = '';
+                return;
             }
+
+            const [ano, mes, dia] = e.target.value.split('-').map(Number);
+            const hoje = new Date();
+            let idade = hoje.getFullYear() - ano;
+            if (
+                hoje.getMonth() + 1 < mes ||
+                (hoje.getMonth() + 1 === mes && hoje.getDate() < dia)
+            ) {
+                idade--;
+            }
+            campoIdade.value = idade >= 0 ? idade : '';
         });
     }
 
@@ -165,20 +188,20 @@
                         document.getElementById('bairroNome').value =
                             data.bairro || '';
                         document.getElementById('municipio').value =
-                            data.localidade || 'Vitória da Conquista';
-                        document.getElementById('uf').value = data.uf || 'BA';
+                            data.localidade || '';
+                        document.getElementById('uf').value = data.uf || '';
                         document.getElementById('numero').focus();
                     } else {
                         window.showToast(
-                            'CEP não encontrado na base de dados.',
+                            'CEP não encontrado. Preencha o endereço manualmente.',
                             'warning'
                         );
                     }
                 } catch (error) {
                     console.error('Erro na consulta do CEP:', error);
                     window.showToast(
-                        'Não foi possível consultar o CEP.',
-                        'error'
+                        'Não foi possível consultar o CEP. Preencha o endereço manualmente.',
+                        'warning'
                     );
                 }
             }
@@ -187,8 +210,12 @@
 
     // envio do formulário
     if (form) {
+        let enviando = false;
+        const botaoEnviar = form.querySelector('[type="submit"]');
+
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (enviando || !form.reportValidity()) return;
 
             const formData = new FormData(form);
             const pacienteData = Object.fromEntries(formData.entries());
@@ -207,6 +234,13 @@
                     /\D/g,
                     ''
                 );
+            if (pacienteData.uf)
+                pacienteData.uf = pacienteData.uf.trim().toUpperCase();
+
+            limparErrosVisuais();
+            enviando = true;
+            if (botaoEnviar) botaoEnviar.disabled = true;
+            form.setAttribute('aria-busy', 'true');
 
             try {
                 const { response, data } = await window.apiFetch(
@@ -225,6 +259,7 @@
                     );
                     form.reset();
                 } else {
+                    marcarErrosDaApi(data?.erros);
                     window.showToast(
                         data?.message || 'Erro ao cadastrar paciente.',
                         'error'
@@ -233,9 +268,13 @@
             } catch (error) {
                 console.error('Erro de conexão:', error);
                 window.showToast(
-                    'Não foi possível conectar ao servidor.',
+                    'Não foi possível confirmar o cadastro. Seus dados foram mantidos; confira a conexão antes de tentar novamente.',
                     'error'
                 );
+            } finally {
+                enviando = false;
+                if (botaoEnviar) botaoEnviar.disabled = false;
+                form.removeAttribute('aria-busy');
             }
         });
     }

@@ -9,7 +9,7 @@
         <link rel="stylesheet" href="../css/pacientes.css" />
         <script src="https://unpkg.com/lucide@latest"></script>
         <script src="../javascript/auth.js"></script>
-            <script src="../javascript/toast.js"></script>
+        <script src="../javascript/toast.js"></script>
         <script src="../javascript/api.js"></script>
     </head>
     <body>
@@ -45,14 +45,16 @@
                             </legend>
                             <div class="form-grid">
                                 <div class="input-group">
-                                    <label for="cpf"
-                                        >CPF <span class="req">*</span></label
-                                    >
+                                    <label for="cpf">CPF</label>
                                     <input
                                         type="text"
                                         id="cpf"
                                         name="cpf"
-                                        required
+                                        inputmode="numeric"
+                                        autocomplete="off"
+                                        maxlength="14"
+                                        pattern="[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}"
+                                        title="Informe os 11 dígitos do CPF."
                                     />
                                 </div>
                                 <div class="input-group">
@@ -64,6 +66,9 @@
                                         type="text"
                                         id="nome"
                                         name="nome"
+                                        minlength="3"
+                                        maxlength="150"
+                                        autocomplete="name"
                                         required
                                     />
                                 </div>
@@ -76,6 +81,7 @@
                                         type="date"
                                         id="dataDeNascimento"
                                         name="dataDeNascimento"
+                                        min="1900-01-01"
                                         required
                                     />
                                 </div>
@@ -84,8 +90,9 @@
                                     <input
                                         type="number"
                                         id="idade"
-                                        name="idade"
                                         min="0"
+                                        readonly
+                                        aria-readonly="true"
                                     />
                                 </div>
                                 <div class="input-group">
@@ -96,52 +103,38 @@
                                         <option value="">Selecione</option>
                                         <option value="M">Masculino</option>
                                         <option value="F">Feminino</option>
-                                        <option value="O">Outro</option>
-                                    </select>
-                                </div>
-                                <div class="input-group">
-                                    <label for="gestante"
-                                        >Gestante
-                                        <span class="req">*</span></label
-                                    >
-                                    <select
-                                        id="gestante"
-                                        name="gestante"
-                                        required
-                                    >
-                                        <option value="">Selecione</option>
-                                        <option value="false">Não</option>
-                                        <option value="true">Sim</option>
+                                        <option value="O">Ignorado</option>
                                     </select>
                                 </div>
                                 <div class="input-group">
                                     <label for="racaCor">Raça/Cor</label>
-                                    <input
-                                        type="text"
-                                        id="racaCor"
-                                        name="racaCor"
-                                    />
-                                </div>
-                                <div class="input-group">
-                                    <label for="escolaridade"
-                                        >Escolaridade</label
-                                    >
-                                    <input
-                                        type="text"
-                                        id="escolaridade"
-                                        name="escolaridade"
-                                    />
+                                    <select id="racaCor" name="racaCor">
+                                        <option value="">Selecione</option>
+                                        <option value="BRANCA">Branca</option>
+                                        <option value="PRETA">Preta</option>
+                                        <option value="AMARELA">Amarela</option>
+                                        <option value="PARDA">Parda</option>
+                                        <option value="INDIGENA">
+                                            Indígena
+                                        </option>
+                                        <option value="IGNORADO">
+                                            Ignorado
+                                        </option>
+                                    </select>
                                 </div>
                                 <div class="input-group">
                                     <label for="numeroSus"
-                                        >Número SUS
-                                        <span class="req">*</span></label
+                                        >Cartão Nacional de Saúde (CNS)</label
                                     >
                                     <input
                                         type="text"
                                         id="numeroSus"
                                         name="numeroSus"
-                                        required
+                                        inputmode="numeric"
+                                        autocomplete="off"
+                                        maxlength="18"
+                                        pattern="[0-9]{3} [0-9]{4} [0-9]{4} [0-9]{4}"
+                                        title="Informe os 15 dígitos do CNS."
                                     />
                                 </div>
                                 <div class="input-group">
@@ -150,18 +143,21 @@
                                         type="text"
                                         id="nomeDaMae"
                                         name="nomeDaMae"
+                                        maxlength="150"
+                                        autocomplete="off"
                                     />
                                 </div>
                                 <div class="input-group">
-                                    <label for="telefone"
-                                        >Telefone Principal
-                                        <span class="req">*</span></label
-                                    >
+                                    <label for="telefone">Telefone</label>
                                     <input
                                         type="tel"
                                         id="telefone"
                                         name="telefone"
-                                        required
+                                        inputmode="tel"
+                                        autocomplete="tel"
+                                        maxlength="15"
+                                        pattern="\([0-9]{2}\) [0-9]{4,5}-[0-9]{4}"
+                                        title="Informe DDD e telefone com 10 ou 11 dígitos."
                                     />
                                 </div>
                             </div>
@@ -173,33 +169,41 @@
                                 <i data-lucide="map-pin"></i> Endereço e
                                 Localização
                             </legend>
+                            <p class="form-note">
+                                O endereço é opcional. Preencha apenas os dados
+                                que estiverem disponíveis.
+                            </p>
                             <div class="form-grid">
                                 <div class="input-group">
                                     <label for="cep">CEP</label>
-                                    <input type="text" id="cep" name="cep" />
+                                    <input
+                                        type="text"
+                                        id="cep"
+                                        name="cep"
+                                        inputmode="numeric"
+                                        autocomplete="postal-code"
+                                        maxlength="9"
+                                        pattern="[0-9]{5}-[0-9]{3}"
+                                        title="Informe os 8 dígitos do CEP."
+                                    />
                                 </div>
                                 <div class="input-group">
-                                    <label for="logradouro"
-                                        >Logradouro
-                                        <span class="req">*</span></label
-                                    >
+                                    <label for="logradouro">Logradouro</label>
                                     <input
                                         type="text"
                                         id="logradouro"
                                         name="logradouro"
-                                        required
+                                        maxlength="200"
+                                        autocomplete="address-line1"
                                     />
                                 </div>
                                 <div class="input-group">
-                                    <label for="numero"
-                                        >Número
-                                        <span class="req">*</span></label
-                                    >
+                                    <label for="numero">Número</label>
                                     <input
                                         type="text"
                                         id="numero"
                                         name="numero"
-                                        required
+                                        maxlength="20"
                                     />
                                 </div>
                                 <div class="input-group">
@@ -208,18 +212,17 @@
                                         type="text"
                                         id="complemento"
                                         name="complemento"
+                                        maxlength="100"
+                                        autocomplete="address-line2"
                                     />
                                 </div>
                                 <div class="input-group">
-                                    <label for="bairroNome"
-                                        >Bairro
-                                        <span class="req">*</span></label
-                                    >
+                                    <label for="bairroNome">Bairro</label>
                                     <input
                                         type="text"
                                         id="bairroNome"
                                         name="bairroNome"
-                                        required
+                                        maxlength="100"
                                     />
                                 </div>
                                 <div class="input-group">
@@ -230,66 +233,61 @@
                                         type="text"
                                         id="bairroRegiao"
                                         name="bairroRegiao"
+                                        maxlength="100"
                                     />
                                 </div>
                                 <div class="input-group">
-                                    <label for="distrito"
-                                        >Distrito
-                                        <span class="req">*</span></label
-                                    >
+                                    <label for="distrito">Distrito</label>
                                     <input
                                         type="text"
                                         id="distrito"
                                         name="distrito"
-                                        required
+                                        maxlength="100"
                                     />
                                 </div>
                                 <div class="input-group">
-                                    <label for="municipio"
-                                        >Município
-                                        <span class="req">*</span></label
-                                    >
+                                    <label for="municipio">Município</label>
                                     <input
                                         type="text"
                                         id="municipio"
                                         name="municipio"
-                                        value="Vitória da Conquista"
-                                        required
+                                        maxlength="100"
+                                        autocomplete="address-level2"
                                     />
                                 </div>
                                 <div class="input-group">
-                                    <label for="uf"
-                                        >UF <span class="req">*</span></label
-                                    >
+                                    <label for="uf">UF</label>
                                     <input
                                         type="text"
                                         id="uf"
                                         name="uf"
-                                        value="BA"
                                         maxlength="2"
-                                        required
+                                        pattern="[A-Za-z]{2}"
+                                        autocomplete="address-level1"
                                     />
                                 </div>
                                 <div class="input-group">
-                                    <label for="pais"
-                                        >País <span class="req">*</span></label
-                                    >
+                                    <label for="pais">País</label>
                                     <input
                                         type="text"
                                         id="pais"
                                         name="pais"
-                                        value="Brasil"
-                                        required
+                                        maxlength="100"
+                                        autocomplete="country-name"
                                     />
                                 </div>
                                 <div class="input-group">
-                                    <label for="zona"
-                                        >Zona (Urbana/Rural)
-                                        <span class="req">*</span></label
-                                    >
-                                    <select id="zona" name="zona" required>
-                                        <option value="Urbana">Urbana</option>
-                                        <option value="Rural">Rural</option>
+                                    <label for="zona">Zona</label>
+                                    <select id="zona" name="zona">
+                                        <option value="">Selecione</option>
+                                        <option value="URBANA">Urbana</option>
+                                        <option value="RURAL">Rural</option>
+                                        <option value="PERIURBANA">
+                                            Periurbana
+                                        </option>
+                                        <option value="IGNORADO">
+                                            Ignorado
+                                        </option>
                                     </select>
                                 </div>
                                 <div class="input-group">
@@ -300,30 +298,29 @@
                                         type="text"
                                         id="pontoDeReferencia"
                                         name="pontoDeReferencia"
+                                        maxlength="200"
                                     />
                                 </div>
                                 <div class="input-group">
-                                    <label for="geoCampo1"
-                                        >GeoCampo 1 (Latitude)
-                                        <span class="req">*</span></label
-                                    >
+                                    <label for="geoCampo1">Latitude</label>
                                     <input
                                         type="text"
                                         id="geoCampo1"
                                         name="geoCampo1"
-                                        required
+                                        inputmode="decimal"
+                                        maxlength="12"
+                                        title="Informe uma latitude entre -90 e 90."
                                     />
                                 </div>
                                 <div class="input-group">
-                                    <label for="geoCampo2"
-                                        >GeoCampo 2 (Longitude)
-                                        <span class="req">*</span></label
-                                    >
+                                    <label for="geoCampo2">Longitude</label>
                                     <input
                                         type="text"
                                         id="geoCampo2"
                                         name="geoCampo2"
-                                        required
+                                        inputmode="decimal"
+                                        maxlength="12"
+                                        title="Informe uma longitude entre -180 e 180."
                                     />
                                 </div>
                             </div>
@@ -344,6 +341,8 @@
 
         <script src="../javascript/sidebar.js"></script>
         <script src="../javascript/cadastrar-paciente.js"></script>
-        <script>lucide.createIcons();</script>
+        <script>
+            lucide.createIcons();
+        </script>
     </body>
 </html>

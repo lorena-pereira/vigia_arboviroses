@@ -22,7 +22,12 @@
             current === '/usuarios.html' ||
             current === '/cadastrar-usuario.html' ||
             current === '/editar-usuario.html';
-        const isPacientesPage = current === '/cadastrar-paciente.html';
+        const isListaPacientesPage =
+            current === '/html/pacientes.html' || current === '/pacientes.html';
+        const isCadastroPacientePage =
+            current === '/cadastrar-paciente.html' ||
+            current === '/html/cadastrar-paciente.html';
+        const isPacientesPage = isListaPacientesPage || isCadastroPacientePage;
 
         sidebar.innerHTML = `
             <div class="sidebar-header">
@@ -38,16 +43,13 @@
                     <span>Painel Geral</span>
                 </a>
 
-                <div class="nav-item-group ${isPacientesPage ? 'active' : ''}">
-                    <button class="nav-item-toggle" type="button">
-                        <div class="toggle-left">
-                            <i data-lucide="users"></i>
-                            <span>Pacientes</span>
-                        </div>
-                        <i data-lucide="chevron-down" class="arrow-icon"></i>
-                    </button>
+                <div class="nav-item-group ${isPacientesPage ? 'active' : ''}" data-tecnico-only hidden>
+                    <a href="/html/pacientes.html" class="nav-item ${isListaPacientesPage ? 'active' : ''}">
+                        <i data-lucide="users"></i>
+                        <span>Pacientes</span>
+                    </a>
                     <div class="nav-submenu">
-                        <a href="/cadastrar-paciente.html" class="submenu-item ${isPacientesPage ? 'active' : ''}">Cadastrar Paciente</a>
+                        <a href="/cadastrar-paciente.html" class="submenu-item ${isCadastroPacientePage ? 'active' : ''}">Cadastrar paciente</a>
                     </div>
                 </div>
 
@@ -69,13 +71,6 @@
                 </a>
             </div>
         `;
-
-        sidebar.querySelectorAll('.nav-item-toggle').forEach((button) => {
-            button.addEventListener('click', () => {
-                const parentGroup = button.parentElement;
-                if (parentGroup) parentGroup.classList.toggle('active');
-            });
-        });
 
         const logoutButton = sidebar.querySelector('#logout-btn');
         logoutButton?.addEventListener('click', async (event) => {
@@ -105,6 +100,12 @@
 
     function applySidebarUser(usuario) {
         const perfil = usuario?.perfil;
+        const isTecnico =
+            perfil === 'TECNICO' ||
+            perfil === 'agente_vigilancia_epidemiologica';
+        document.querySelectorAll('[data-tecnico-only]').forEach((item) => {
+            item.hidden = !isTecnico;
+        });
         const isAdministrador =
             perfil === 'admin' || perfil === 'ADMINISTRADOR';
         document.querySelectorAll('[data-admin-only]').forEach((item) => {

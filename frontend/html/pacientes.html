@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Vigia Arboviroses - Pacientes</title>
+
+        <link rel="stylesheet" href="../css/index.css" />
+        <link rel="stylesheet" href="../css/pacientes.css" />
+        <script src="https://unpkg.com/lucide@latest"></script>
+        <script src="../javascript/auth.js"></script>
+        <script src="../javascript/toast.js"></script>
+        <script src="../javascript/api.js"></script>
+    </head>
+    <body>
+        <div class="app-container">
+            <aside class="sidebar" data-shared-sidebar></aside>
+
+            <main class="main-content">
+                <header class="topbar">
+                    <div class="page-title">
+                        <h1>Pacientes</h1>
+                        <p>Consulte e atualize os cadastros existentes</p>
+                    </div>
+
+                    <div class="user-profile">
+                        <div class="avatar">
+                            <i data-lucide="user"></i>
+                        </div>
+                        <div class="user-info">
+                            <span id="user-name">Carregando...</span>
+                            <small id="user-role">Vigilância</small>
+                        </div>
+                    </div>
+                </header>
+
+                <section class="dashboard-content patient-page">
+                    <div class="patient-page-actions">
+                        <a
+                            class="btn-primary"
+                            href="/cadastrar-paciente.html"
+                            data-tecnico-only
+                            hidden
+                        >
+                            Cadastrar paciente
+                        </a>
+                    </div>
+
+                    <section class="patient-list-card" aria-labelledby="titulo-lista-pacientes">
+                        <div class="patient-list-heading">
+                            <div>
+                                <h2 id="titulo-lista-pacientes">Lista de pacientes</h2>
+                                <p>
+                                    A consulta de dados identificáveis é restrita à equipe técnica.
+                                </p>
+                            </div>
+                        </div>
+
+                        <form id="form-busca-pacientes" class="patient-search" role="search">
+                            <label class="sr-only" for="busca-pacientes">
+                                Buscar por nome, CPF ou CNS
+                            </label>
+                            <input
+                                id="busca-pacientes"
+                                name="busca"
+                                type="search"
+                                maxlength="150"
+                                placeholder="Nome, CPF ou CNS"
+                                autocomplete="off"
+                            />
+                            <button type="submit" class="btn-primary">Buscar</button>
+                            <button type="button" class="btn-secondary" id="limpar-busca-pacientes">
+                                Limpar
+                            </button>
+                        </form>
+
+                        <p
+                            id="status-lista-pacientes"
+                            class="patient-list-status"
+                            role="status"
+                            aria-live="polite"
+                        >
+                            Carregando pacientes...
+                        </p>
+
+                        <div class="patient-table-wrapper">
+                            <table class="patient-table">
+                                <caption class="sr-only">
+                                    Pacientes encontrados e ações de edição disponíveis
+                                </caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Nome</th>
+                                        <th scope="col">CPF</th>
+                                        <th scope="col">CNS</th>
+                                        <th scope="col">Nascimento</th>
+                                        <th scope="col">Sexo</th>
+                                        <th scope="col">Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="lista-pacientes"></tbody>
+                            </table>
+                        </div>
+
+                        <nav class="patient-pagination" aria-label="Paginação de pacientes">
+                            <button
+                                type="button"
+                                class="btn-secondary"
+                                id="pagina-anterior-pacientes"
+                                disabled
+                            >
+                                Anterior
+                            </button>
+                            <span id="pagina-atual-pacientes" aria-live="polite">
+                                Página 1
+                            </span>
+                            <button
+                                type="button"
+                                class="btn-secondary"
+                                id="proxima-pagina-pacientes"
+                                disabled
+                            >
+                                Próxima
+                            </button>
+                        </nav>
+                    </section>
+                </section>
+            </main>
+        </div>
+
+        <script src="../javascript/sidebar.js"></script>
+        <script src="../javascript/pacientes.js"></script>
+        <script>
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        </script>
+    </body>
+</html>

@@ -1,11 +1,46 @@
 ﻿document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('form-cadastrar-paciente');
+    const botaoEnviar = form?.querySelector('[type="submit"]');
+    const tituloFormulario = document.getElementById(
+        'titulo-formulario-paciente'
+    );
+    const descricaoFormulario = document.getElementById(
+        'descricao-formulario-paciente'
+    );
+    const linkVoltarLista = document.getElementById(
+        'voltar-lista-pacientes'
+    );
+    const erroCarregamento = document.getElementById(
+        'erro-carregamento-paciente'
+    );
+    const parametrosUrl = new URLSearchParams(window.location.search);
+    const modoEdicao = parametrosUrl.has('id');
+    const pacienteId = parametrosUrl.get('id');
 
     const cpfInput = document.getElementById('cpf');
     const cepInput = document.getElementById('cep');
     const telefoneInput = document.getElementById('telefone');
     const numeroSusInput = document.getElementById('numeroSus');
     const dataNascimentoInput = document.getElementById('dataDeNascimento');
+
+    if (modoEdicao) {
+        if (tituloFormulario) tituloFormulario.textContent = 'Editar Paciente';
+        if (descricaoFormulario) {
+            descricaoFormulario.textContent =
+                'Atualize os dados cadastrais do paciente selecionado.';
+        }
+        if (botaoEnviar) botaoEnviar.textContent = 'Salvar alterações';
+        if (linkVoltarLista) linkVoltarLista.hidden = false;
+        if (form) {
+            form.hidden = true;
+            form.setAttribute('aria-busy', 'true');
+        }
+        if (botaoEnviar) botaoEnviar.disabled = true;
+        if (erroCarregamento) {
+            erroCarregamento.textContent = 'Carregando cadastro do paciente…';
+            erroCarregamento.hidden = false;
+        }
+    }
 
     function showWarning(message) {
         window.showToast(message, 'warning');
@@ -53,6 +88,106 @@
             }
         }
         primeiroCampo?.focus();
+    }
+
+    function preencherCampo(id, valor) {
+        const campo = document.getElementById(id);
+        if (campo) campo.value = valor ?? '';
+    }
+
+    function formatarCpf(valor) {
+        const digitos = String(valor || '').replace(/\D/g, '').slice(0, 11);
+        if (digitos.length !== 11) return digitos;
+        return digitos.replace(
+            /(\d{3})(\d{3})(\d{3})(\d{2})/,
+            '$1.$2.$3-$4'
+        );
+    }
+
+    function formatarCns(valor) {
+        const digitos = String(valor || '').replace(/\D/g, '').slice(0, 15);
+        return digitos.replace(
+            /(\d{3})(\d{0,4})(\d{0,4})(\d{0,4})/,
+            (_, grupo1, grupo2, grupo3, grupo4) =>
+                [grupo1, grupo2, grupo3, grupo4].filter(Boolean).join(' ')
+        );
+    }
+
+    function formatarTelefone(valor) {
+        const digitos = String(valor || '').replace(/\D/g, '').slice(0, 11);
+        if (digitos.length === 11) {
+            return digitos.replace(
+                /(\d{2})(\d{5})(\d{4})/,
+                '($1) $2-$3'
+            );
+        }
+        if (digitos.length === 10) {
+            return digitos.replace(
+                /(\d{2})(\d{4})(\d{4})/,
+                '($1) $2-$3'
+            );
+        }
+        return digitos;
+    }
+
+    function formatarCep(valor) {
+        const digitos = String(valor || '').replace(/\D/g, '').slice(0, 8);
+        return digitos.length === 8
+            ? digitos.replace(/(\d{5})(\d{3})/, '$1-$2')
+            : digitos;
+    }
+
+    async function carregarPacienteParaEdicao() {
+        if (!/^[1-9]\d*$/.test(pacienteId || '')) {
+            throw new Error('O identificador do paciente é inválido.');
+        }
+
+        const { response, data } = await window.apiFetch(
+            `/api/pacientes/${encodeURIComponent(pacienteId)}`
+        );
+        if (!response.ok || !data?.success || !data.paciente) {
+            throw new Error(
+                data?.message || 'Não foi possível carregar o paciente.'
+            );
+        }
+
+        const paciente = data.paciente;
+        const endereco = paciente.endereco || {};
+        preencherCampo('nome', paciente.nome);
+        preencherCampo('cpf', formatarCpf(paciente.cpf));
+        preencherCampo('dataDeNascimento', paciente.data_nascimento);
+        preencherCampo(
+            'sexo',
+            {
+                MASCULINO: 'M',
+                FEMININO: 'F',
+                IGNORADO: 'O',
+            }[paciente.sexo] || ''
+        );
+        preencherCampo('racaCor', paciente.raca_cor);
+        preencherCampo('numeroSus', formatarCns(paciente.cartao_sus));
+        preencherCampo('nomeDaMae', paciente.nome_mae);
+        preencherCampo('telefone', formatarTelefone(paciente.telefones?.[0]));
+        preencherCampo('cep', formatarCep(endereco.cep));
+        preencherCampo('logradouro', endereco.logradouro);
+        preencherCampo('numero', endereco.numero);
+        preencherCampo('complemento', endereco.complemento);
+        preencherCampo('bairroNome', endereco.bairro_nome);
+        preencherCampo('bairroRegiao', endereco.bairro_regiao);
+        preencherCampo('distrito', endereco.distrito);
+        preencherCampo('municipio', endereco.municipio);
+        preencherCampo('uf', endereco.uf);
+        preencherCampo('pais', endereco.pais);
+        preencherCampo('zona', endereco.zona);
+        preencherCampo('pontoDeReferencia', endereco.ponto_de_referencia);
+        preencherCampo('geoCampo1', endereco.latitude);
+        preencherCampo('geoCampo2', endereco.longitude);
+        dataNascimentoInput?.dispatchEvent(
+            new Event('change', { bubbles: true })
+        );
+
+        if (erroCarregamento) erroCarregamento.hidden = true;
+        if (form) form.hidden = false;
     }
 
     form?.addEventListener('input', (event) => {
@@ -211,7 +346,6 @@
     // envio do formulário
     if (form) {
         let enviando = false;
-        const botaoEnviar = form.querySelector('[type="submit"]');
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -243,10 +377,13 @@
             form.setAttribute('aria-busy', 'true');
 
             try {
+                const endpoint = modoEdicao
+                    ? `/api/pacientes/${encodeURIComponent(pacienteId)}`
+                    : '/api/pacientes';
                 const { response, data } = await window.apiFetch(
-                    '/api/pacientes',
+                    endpoint,
                     {
-                        method: 'POST',
+                        method: modoEdicao ? 'PUT' : 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(pacienteData),
                     }
@@ -254,10 +391,22 @@
 
                 if (response.ok && data.success) {
                     window.showToast(
-                        'Paciente cadastrado com sucesso!',
+                        modoEdicao
+                            ? 'Paciente atualizado com sucesso!'
+                            : 'Paciente cadastrado com sucesso!',
                         'success'
                     );
-                    form.reset();
+                    if (modoEdicao) {
+                        window.setTimeout(
+                            () =>
+                                window.location.replace(
+                                    '/html/pacientes.html?atualizado=1'
+                                ),
+                            500
+                        );
+                    } else {
+                        form.reset();
+                    }
                 } else {
                     marcarErrosDaApi(data?.erros);
                     window.showToast(
@@ -277,5 +426,21 @@
                 form.removeAttribute('aria-busy');
             }
         });
+    }
+
+    if (modoEdicao && form) {
+        void carregarPacienteParaEdicao()
+            .catch((error) => {
+                form.hidden = true;
+                if (erroCarregamento) {
+                    erroCarregamento.textContent = error.message;
+                    erroCarregamento.hidden = false;
+                }
+                window.showToast(error.message, 'error');
+            })
+            .finally(() => {
+                form.removeAttribute('aria-busy');
+                if (botaoEnviar) botaoEnviar.disabled = false;
+            });
     }
 });

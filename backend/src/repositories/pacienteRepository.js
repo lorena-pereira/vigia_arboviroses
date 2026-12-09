@@ -164,6 +164,13 @@ export async function listarPacientes({ busca, cpf, cns, limite, pagina }) {
     };
 }
 
+export async function contarPacientes() {
+    const [[resultado]] = await db.execute(
+        'SELECT COUNT(*) AS total FROM Paciente'
+    );
+    return Number(resultado?.total ?? 0);
+}
+
 export async function buscarPacientePorId(id) {
     const [[paciente]] = await db.execute(
         `SELECT ${camposPaciente}, fk_Endereco_id AS endereco_id
@@ -202,7 +209,7 @@ export async function atualizarPaciente(id, dados) {
 
         const enderecoId = dados.endereco
             ? await inserirEndereco(conexao, dados.endereco, atual.endereco_id)
-            : atual.endereco_id;
+            : null;
 
         await conexao.execute(
             `UPDATE Paciente SET nome = ?, cpf = ?, cartao_sus = ?,
@@ -221,11 +228,11 @@ export async function atualizarPaciente(id, dados) {
             ]
         );
 
+        await conexao.execute(
+            'DELETE FROM Telefone WHERE fk_Paciente_id = ?',
+            [id]
+        );
         if (dados.telefone) {
-            await conexao.execute(
-                'DELETE FROM Telefone WHERE fk_Paciente_id = ?',
-                [id]
-            );
             await conexao.execute(
                 'INSERT INTO Telefone (telefone, fk_Paciente_id) VALUES (?, ?)',
                 [dados.telefone, id]

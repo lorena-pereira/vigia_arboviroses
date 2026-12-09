@@ -19,6 +19,10 @@ body {
 }
 
 /* menu lateral  */
+.sidebar [hidden] {
+    display: none;
+}
+
 .sidebar {
     width: 260px;
     background-color: #0f172a;

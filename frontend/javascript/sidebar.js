@@ -22,7 +22,14 @@
             current === '/usuarios.html' ||
             current === '/cadastrar-usuario.html' ||
             current === '/editar-usuario.html';
-        const isPacientesPage = current === '/cadastrar-paciente.html';
+        const isListaPacientesPage =
+            current === '/html/pacientes.html' ||
+            current === '/pacientes.html';
+        const isCadastroPacientePage =
+            current === '/cadastrar-paciente.html' ||
+            current === '/html/cadastrar-paciente.html';
+        const isPacientesPage =
+            isListaPacientesPage || isCadastroPacientePage;
 
         sidebar.innerHTML = `
             <div class="sidebar-header">
@@ -38,7 +45,7 @@
                     <span>Painel Geral</span>
                 </a>
 
-                <div class="nav-item-group ${isPacientesPage ? 'active' : ''}">
+                <div class="nav-item-group ${isPacientesPage ? 'active' : ''}" data-tecnico-only hidden>
                     <button class="nav-item-toggle" type="button">
                         <div class="toggle-left">
                             <i data-lucide="users"></i>
@@ -105,6 +112,12 @@
 
     function applySidebarUser(usuario) {
         const perfil = usuario?.perfil;
+        const isTecnico =
+            perfil === 'TECNICO' ||
+            perfil === 'agente_vigilancia_epidemiologica';
+        document.querySelectorAll('[data-tecnico-only]').forEach((item) => {
+            item.hidden = !isTecnico;
+        });
         const isAdministrador =
             perfil === 'admin' || perfil === 'ADMINISTRADOR';
         document.querySelectorAll('[data-admin-only]').forEach((item) => {

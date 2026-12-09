@@ -46,6 +46,52 @@
     atualizarUsuarioTopo(sessaoValida);
     window.applySidebarUser?.(sessaoValida);
 
+    const totalPacientesElement = document.getElementById('total-pacientes');
+    const statusTotalPacientesElement = document.getElementById(
+        'total-pacientes-status'
+    );
+    let carregandoTotalPacientes = false;
+
+    const atualizarTotalPacientes = async () => {
+        if (!totalPacientesElement || carregandoTotalPacientes) return;
+        carregandoTotalPacientes = true;
+
+        try {
+            const { response, data } = await window.apiFetch(
+                '/api/estatisticas/pacientes'
+            );
+            const total = Number(data?.total);
+            if (!response.ok || !data?.success || !Number.isFinite(total)) {
+                throw new Error(
+                    data?.message || 'Não foi possível consultar o total.'
+                );
+            }
+
+            totalPacientesElement.textContent = new Intl.NumberFormat(
+                'pt-BR'
+            ).format(total);
+            if (statusTotalPacientesElement) {
+                statusTotalPacientesElement.textContent =
+                    'Cadastrados no sistema';
+            }
+        } catch (error) {
+            totalPacientesElement.textContent = '—';
+            if (statusTotalPacientesElement) {
+                statusTotalPacientesElement.textContent =
+                    'Contagem indisponível no momento';
+            }
+            console.error('Erro ao consultar total de pacientes:', error);
+        } finally {
+            carregandoTotalPacientes = false;
+        }
+    };
+
+    void atualizarTotalPacientes();
+    window.addEventListener('focus', () => void atualizarTotalPacientes());
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) void atualizarTotalPacientes();
+    });
+
     let sessionExpirationAt =
         Date.now() + (Number(sessaoValida.expiresInMs) || 30 * 60 * 1000);
 

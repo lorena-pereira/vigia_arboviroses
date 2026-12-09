@@ -84,6 +84,15 @@ export async function listarPacientes(req, res) {
     }
 }
 
+export async function contarPacientes(req, res) {
+    try {
+        const total = await repositorio.contarPacientes();
+        return res.json({ success: true, total });
+    } catch (erro) {
+        return tratarErro(res, erro);
+    }
+}
+
 export async function consultarPaciente(req, res) {
     const id = inteiroPositivo(req.params.id);
     if (!id) return erroHttp(res, 400, 'Informe um ID de paciente válido.');

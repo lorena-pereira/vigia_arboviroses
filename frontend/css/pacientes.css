@@ -130,6 +130,18 @@
     border-color: #3b82f6;
 }
 
+.input-group input[aria-invalid='true'],
+.input-group select[aria-invalid='true'] {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 2px rgb(220 38 38 / 12%);
+}
+
+.form-note {
+    margin: -8px 0 16px;
+    color: #64748b;
+    font-size: 13px;
+}
+
 .req {
     color: #ef4444;
 }

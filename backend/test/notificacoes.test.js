@@ -2,7 +2,6 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { app } from '../server.js';
-import { sessions } from '../src/sessionStore.js';
 import { CONTAS, db, validarBancoTeste } from '../test-support/mysql-test.js';
 
 const rota = '/api/notificacoes';
@@ -97,7 +96,6 @@ after(async () => {
                 });
             }
         } finally {
-            sessions.clear();
             await db.end();
         }
     }

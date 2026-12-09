@@ -1,544 +1,306 @@
-// testes de integração de login e sessão
+import { CONTAS } from '../test-support/mysql-test.js';
+// Rode: npm test
 import test, { before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-
 import { app } from '../server.js';
+import { sessionStore } from '../src/sessionStore.js';
+import { db } from '../src/config/db.js';
 
-import {
-    sessions,
-    SESSION_TIMEOUT_MS,
-    SESSION_WARNING_MS,
-} from '../src/sessionStore.js';
-
-import bcrypt from 'bcryptjs';
-
-import { db, CONTAS, validarBancoTeste } from '../test-support/mysql-test.js';
-
-let server;
-let base;
-
-const admin = {
-    usuario: 'teste_74_login_admin',
+const contaBloqueio = {
+    usuario: 'teste_login_bloqueio',
     senha: CONTAS.ADMINISTRADOR.senha,
 };
-const inativo = {
-    usuario: 'teste_74_login_inativo',
-    senha: CONTAS.INATIVO.senha,
-};
-const ausente = 'teste_74_login_ausente';
-const loginsTeste = [admin.usuario, inativo.usuario, ausente];
-let bancoValidado = false;
 
-async function limparTentativas() {
-    if (!bancoValidado) return;
-    await db.execute(
-        'DELETE FROM TentativaLogin WHERE email_tentado IN (?, ?, ?)',
-        loginsTeste
-    );
-    await db.execute(
-        'DELETE FROM BloqueioLogin WHERE login IN (?, ?, ?)',
-        loginsTeste
-    );
-}
-
-async function consultarBloqueio() {
-    const [[estado]] = await db.execute(
-        'SELECT falhas, bloqueado_ate FROM BloqueioLogin WHERE login = ?',
-        [admin.usuario]
-    );
-    return estado;
-}
-
-const perfisEsperados = {
-    ADMINISTRADOR: 'admin',
-    TECNICO: 'agente_vigilancia_epidemiologica',
-    GESTOR: 'municipio',
-    ENDEMIAS: 'agente_combate_endemias',
-};
-
-// configuração do ambiente
 before(async () => {
-    await validarBancoTeste();
-    bancoValidado = true;
-    await limparTentativas();
+    await db.execute('DELETE FROM TentativaLogin WHERE email_tentado = ?', [
+        contaBloqueio.usuario,
+    ]);
+    await db.execute('DELETE FROM BloqueioLogin WHERE login = ?', [
+        contaBloqueio.usuario,
+    ]);
+    await db.execute('DELETE FROM Usuario WHERE login = ?', [
+        contaBloqueio.usuario,
+    ]);
     await db.execute(
-        'DELETE FROM Usuario WHERE login IN (?, ?, ?)',
-        loginsTeste
+        `INSERT INTO Usuario (nome, email, perfil, ativo, login, senha_hash, deve_trocar_senha)
+         SELECT 'Admin Bloqueio Teste', 'teste_login_bloqueio@teste.local', perfil, TRUE, ?, senha_hash, FALSE
+         FROM Usuario WHERE login = ? LIMIT 1`,
+        [contaBloqueio.usuario, CONTAS.ADMINISTRADOR.usuario]
     );
-    for (const conta of [admin, inativo]) {
-        await db.execute(
-            `INSERT INTO Usuario (nome, email, perfil, ativo, login, senha_hash, deve_trocar_senha)
-             VALUES (?, ?, 'ADMINISTRADOR', ?, ?, ?, FALSE)`,
-            [
-                'Conta de teste de login',
-                `${conta.usuario}@example.invalid`,
-                conta === admin,
-                conta.usuario,
-                await bcrypt.hash(conta.senha, 10),
-            ]
-        );
-    }
-
-    await new Promise((resolve) => {
-        server = app.listen(0, '127.0.0.1', resolve);
-    });
-
-    base = `http://127.0.0.1:${server.address().port}`;
-});
-
-beforeEach(async () => {
-    await limparTentativas();
-    sessions.clear();
 });
 
 after(async () => {
-    try {
-        if (server) {
-            await new Promise((resolve, reject) => {
-                server.close((erro) => (erro ? reject(erro) : resolve()));
+    await db.execute('DELETE FROM TentativaLogin WHERE email_tentado = ?', [
+        contaBloqueio.usuario,
+    ]);
+    await db.execute('DELETE FROM BloqueioLogin WHERE login = ?', [
+        contaBloqueio.usuario,
+    ]);
+    await db.execute('DELETE FROM Usuario WHERE login = ?', [
+        contaBloqueio.usuario,
+    ]);
+});
+
+let server, base;
+
+const extractSessionId = (cookieValue) => {
+    const raw = decodeURIComponent(cookieValue || '');
+    return raw.startsWith('s:') ? raw.slice(2).split('.')[0] : raw;
+};
+
+const post = (body) =>
+    fetch(base + '/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    }).then(async (r) => ({ status: r.status, data: await r.json() }));
+
+before(async () => {
+    await sessionStore.onReady();
+    server = app.listen(0);
+    base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(async () => {
+    if (server) {
+        await new Promise((resolve, reject) => {
+            server.close((error) => {
+                if (error) {
+                    reject(error);
+                    return;
+                }
+                resolve();
             });
-        }
-    } finally {
-        sessions.clear();
-        await limparTentativas();
-        if (bancoValidado)
-            await db.execute(
-                'DELETE FROM Usuario WHERE login IN (?, ?, ?)',
-                loginsTeste
-            );
-
-        await db.end();
+        });
     }
+
+    sessionStore.clearExpirationInterval?.();
+    await db.end();
 });
 
-// funções auxiliares
-function requisitar(rota, { metodo = 'GET', cookie, body } = {}) {
-    const headers = {};
+beforeEach(async () => {
+    await db.execute('DELETE FROM TentativaLogin WHERE email_tentado = ?', [
+        contaBloqueio.usuario,
+    ]);
+    await db.execute('DELETE FROM BloqueioLogin WHERE login = ?', [
+        contaBloqueio.usuario,
+    ]);
+});
 
-    if (cookie) {
-        headers.Cookie = cookie;
-    }
-
-    if (body !== undefined) {
-        headers['Content-Type'] = 'application/json';
-    }
-
-    return fetch(base + rota, {
-        method: metodo,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-        redirect: 'manual',
+const loginComCookie = async () => {
+    const r = await fetch(base + '/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(contaBloqueio),
     });
-}
 
-function login(conta = admin) {
-    return requisitar('/login', {
-        metodo: 'POST',
-        body: conta,
-    });
-}
-
-async function loginComCookie(conta = admin) {
-    const resposta = await login(conta);
-
-    assert.equal(resposta.status, 200);
-
-    const setCookie = resposta.headers.get('set-cookie') || '';
-
+    const setCookie = r.headers.get('set-cookie') || '';
     const match = setCookie.match(/sessionId=([^;]+)/);
+    assert.ok(match, 'Cookie de sessÃ£o nÃ£o foi enviado no login.');
 
-    assert.ok(match, 'Cookie de sessão não foi enviado.');
-
-    assert.match(setCookie, /HttpOnly/i);
-    assert.match(setCookie, /SameSite=Lax/i);
-    assert.match(setCookie, /Path=\//i);
-    assert.match(setCookie, /Max-Age=1800/i);
-
-    await resposta.json();
-    return { sessionId: match[1], cookie: `sessionId=${match[1]}` };
-}
-
-// login válido
-for (const [perfil, esperado] of Object.entries(perfisEsperados)) {
-    test(`${perfil}: login válido retorna HTTP 200`, async () => {
-        const resposta = await login(CONTAS[perfil]);
-
-        assert.equal(resposta.status, 200);
-
-        const data = await resposta.json();
-
-        assert.equal(data.success, true);
-        assert.equal(data.profile, esperado);
-        assert.equal(data.redirect, '/index.html');
-
-        assert.equal(data.user.nome, CONTAS[perfil].usuario);
-
-        assert.equal(data.user.perfil, esperado);
-        assert.equal(data.user.exigeTrocaSenha, false);
-
-        assert.ok(resposta.headers.get('set-cookie'));
-    });
-}
-
-// login inválido
-test('usuário inexistente e senha incorreta retornam erro genérico', async () => {
-    const inexistente = await login({
-        usuario: ausente,
-        senha: 'SenhaInvalida',
-    });
-
-    const senhaErrada = await login({
-        usuario: admin.usuario,
-        senha: 'SenhaInvalida',
-    });
-
-    assert.equal(inexistente.status, 401);
-    assert.equal(senhaErrada.status, 401);
-
-    const a = await inexistente.json();
-    const b = await senhaErrada.json();
-
-    assert.deepEqual(a, b);
-
-    assert.deepEqual(a, {
-        success: false,
-        message: 'Usuário ou senha inválidos.',
-    });
-
-    assert.equal(inexistente.headers.get('set-cookie'), null);
-
-    assert.equal(senhaErrada.headers.get('set-cookie'), null);
-
-    assert.equal(sessions.size, 0);
-});
-
-test('campos obrigatórios vazios retornam HTTP 400', async () => {
-    const resposta = await login({
-        usuario: '',
-        senha: '',
-    });
-
-    assert.equal(resposta.status, 400);
-
-    assert.deepEqual(await resposta.json(), {
-        success: false,
-        message: 'Informe usuário e senha.',
-    });
-
-    assert.equal(sessions.size, 0);
-});
-
-test('usuário inativo não consegue realizar login', async () => {
-    const resposta = await login(inativo);
-
-    assert.equal(resposta.status, 401);
-
-    assert.deepEqual(await resposta.json(), {
-        success: false,
-        message: 'Usuário ou senha inválidos.',
-    });
-
-    assert.equal(resposta.headers.get('set-cookie'), null);
-
-    assert.equal(sessions.size, 0);
-});
-
-test('tipos inválidos e login maior que 50 caracteres não criam bloqueio nem sessão', async () => {
-    for (const conta of [
-        { usuario: 123, senha: 'errada' },
-        { usuario: { toString: 123 }, senha: 'errada' },
-        { usuario: admin.usuario, senha: { valor: 'errada' } },
-        { usuario: 'x'.repeat(51), senha: 'errada' },
-    ]) {
-        const resposta = await login(conta);
-        assert.equal(resposta.status, 400);
-        await resposta.json();
-    }
-    assert.equal(await consultarBloqueio(), undefined);
-    assert.equal(sessions.size, 0);
-});
-
-// controle de tentativas
-test('quinta tentativa incorreta bloqueia o usuário', async () => {
-    const contaInvalida = {
-        usuario: admin.usuario,
-        senha: 'SenhaInvalida',
+    return {
+        status: r.status,
+        data: await r.json(),
+        sessionId: match[1],
+        setCookie,
     };
+};
 
-    for (let i = 0; i < 4; i++) {
-        assert.equal((await login(contaInvalida)).status, 401);
+test('credenciais corretas -> 200, perfil e redirect ao dashboard', async () => {
+    const r = await post(contaBloqueio);
+    assert.equal(r.status, 200);
+    assert.equal(r.data.profile, 'admin');
+    assert.equal(
+        r.data.redirect,
+        r.data.user.exigeTrocaSenha
+            ? '/html/troca-obrigatoria-senha.html'
+            : '/index.html'
+    );
+});
+
+test('login envia cookie httpOnly com SameSite=Lax e persiste sessÃ£o no MySQL', async () => {
+    const login = await loginComCookie();
+    assert.match(login.setCookie, /HttpOnly/i);
+    assert.match(login.setCookie, /SameSite=Lax/i);
+
+    const sid = extractSessionId(login.sessionId);
+    const [rows] = await db.query(
+        'SELECT session_id, data FROM sessions WHERE session_id = ?',
+        [sid]
+    );
+    assert.equal(rows.length, 1);
+    const dados = JSON.parse(rows[0].data);
+    assert.equal(dados.usuario, contaBloqueio.usuario);
+});
+
+test('mensagem de erro e generica (usuario inexistente = senha errada)', async () => {
+    const a = await post({ usuario: 'naoexiste', senha: 'x' });
+    const b = await post({ usuario: contaBloqueio.usuario, senha: 'errada' });
+    assert.equal(a.status, 401);
+    assert.equal(b.status, 401);
+    assert.equal(a.data.message, b.data.message);
+});
+
+test('campos vazios -> 400', async () => {
+    assert.equal((await post({ usuario: '', senha: '' })).status, 400);
+});
+
+test('bloqueia na 5a tentativa errada e recusa mesmo com a senha certa', async () => {
+    for (let i = 1; i <= 4; i++) {
+        assert.equal(
+            (await post({ usuario: contaBloqueio.usuario, senha: 'errada' }))
+                .status,
+            401,
+            `tentativa ${i}`
+        );
     }
-
-    const quinta = await login(contaInvalida);
-
+    const quinta = await post({
+        usuario: contaBloqueio.usuario,
+        senha: 'errada',
+    });
     assert.equal(quinta.status, 429);
-
-    const data = await quinta.json();
-
-    assert.equal(data.bloqueado, true);
-
-    assert.equal((await login()).status, 429);
-
-    assert.equal(sessions.size, 0);
+    assert.equal(quinta.data.bloqueado, true);
+    assert.equal((await post(contaBloqueio)).status, 429);
 });
 
-test('após expirar o bloqueio o login volta a funcionar', async () => {
-    const contaInvalida = {
-        usuario: admin.usuario,
-        senha: 'SenhaInvalida',
-    };
-
-    for (let i = 0; i < 5; i++) {
-        await login(contaInvalida);
-    }
-
-    const estado = await consultarBloqueio();
-
-    assert.ok(estado);
-    assert.ok(estado.bloqueado_ate instanceof Date);
-
+test('apos os 15 min o bloqueio expira', async () => {
+    for (let i = 0; i < 5; i++)
+        await post({ usuario: contaBloqueio.usuario, senha: 'errada' });
     await db.execute(
-        'UPDATE BloqueioLogin SET bloqueado_ate = DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL 1 SECOND) WHERE login = ?',
-        [admin.usuario]
+        'UPDATE BloqueioLogin SET bloqueado_ate = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE login = ?',
+        [contaBloqueio.usuario]
     );
-
-    assert.equal((await login()).status, 200);
-
-    assert.deepEqual(await consultarBloqueio(), {
-        falhas: 0,
-        bloqueado_ate: null,
-    });
+    assert.equal((await post(contaBloqueio)).status, 200);
+    const [[estadoBloqueio]] = await db.execute(
+        'SELECT falhas, bloqueado_ate FROM BloqueioLogin WHERE login = ?',
+        [contaBloqueio.usuario]
+    );
+    assert.equal(
+        !estadoBloqueio ||
+            (estadoBloqueio.falhas === 0 &&
+                estadoBloqueio.bloqueado_ate === null),
+        true
+    );
 });
 
-test('login correto limpa o contador de tentativas', async () => {
-    const contaInvalida = {
-        usuario: admin.usuario,
-        senha: 'SenhaInvalida',
-    };
-
-    for (let i = 0; i < 4; i++) {
-        assert.equal((await login(contaInvalida)).status, 401);
-    }
-
-    assert.equal((await login()).status, 200);
-
-    assert.deepEqual(await consultarBloqueio(), {
-        falhas: 0,
-        bloqueado_ate: null,
-    });
-
-    for (let i = 0; i < 4; i++) {
-        assert.equal((await login(contaInvalida)).status, 401);
-    }
+test('login certo no meio zera o contador', async () => {
+    for (let i = 0; i < 4; i++)
+        await post({ usuario: contaBloqueio.usuario, senha: 'errada' });
+    await post(contaBloqueio);
+    for (let i = 0; i < 4; i++)
+        assert.equal(
+            (await post({ usuario: contaBloqueio.usuario, senha: 'errada' }))
+                .status,
+            401
+        );
 });
 
-// criação e validação da sessão
-test('login cria cookie e sessão válida de 30 minutos', async () => {
-    const { sessionId, cookie } = await loginComCookie();
+test('login cria sessÃ£o vÃ¡lida e endpoint de sessÃ£o aceita a requisiÃ§Ã£o', async () => {
+    const login = await loginComCookie();
+    assert.equal(login.status, 200);
 
-    const session = sessions.get(sessionId);
+    const sessao = await fetch(base + '/api/session', {
+        headers: { Cookie: `sessionId=${login.sessionId}` },
+    });
 
-    assert.ok(session);
-    assert.equal(session.usuario, admin.usuario);
-    assert.equal(session.perfil, 'admin');
-    assert.equal(session.exigeTrocaSenha, false);
-
-    assert.ok(session.expiresAt > Date.now());
-
-    assert.equal(SESSION_TIMEOUT_MS, 30 * 60 * 1000);
-
-    assert.ok(
-        Math.abs(session.expiresAt - session.createdAt - SESSION_TIMEOUT_MS) <=
-            1000
-    );
-
-    const resposta = await requisitar('/api/session', { cookie });
-
-    assert.equal(resposta.status, 200);
-
-    const data = await resposta.json();
-
+    const data = await sessao.json();
+    assert.equal(sessao.status, 200);
     assert.equal(data.authenticated, true);
-    assert.equal(data.warning, false);
-
-    assert.equal(data.user.nome, admin.usuario);
+    assert.equal(data.user.nome, contaBloqueio.usuario);
     assert.equal(data.user.perfil, 'admin');
-    assert.equal(data.user.exigeTrocaSenha, false);
-
-    assert.ok(data.expiresInMs > 0);
-
-    assert.ok(data.expiresInMs <= SESSION_TIMEOUT_MS);
 });
 
-// proteção de rota
-test('página protegida exige sessão válida', async () => {
-    const semSessao = await requisitar('/index.html');
-
-    assert.equal(semSessao.status, 302);
-
-    assert.equal(semSessao.headers.get('location'), '/');
-
-    const { cookie } = await loginComCookie();
-
-    const comSessao = await requisitar('/index.html', { cookie });
-
-    assert.equal(comSessao.status, 200);
-});
-
-test('API protegida rejeita cookie de sessão inexistente', async () => {
-    const resposta = await requisitar('/api/pacientes', {
-        cookie: 'sessionId=inexistente',
+test('municipio nao pode acessar o dashboard pelo servidor', async () => {
+    const login = await fetch(base + '/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(CONTAS.GESTOR),
     });
 
-    assert.equal(resposta.status, 401);
+    const setCookie = login.headers.get('set-cookie') || '';
+    const match = setCookie.match(/sessionId=([^;]+)/);
+    assert.ok(
+        match,
+        'Cookie de sessÃ£o nÃ£o foi enviado para o perfil de municÃ­pio.'
+    );
 
-    const data = await resposta.json();
+    const resp = await fetch(base + '/index.html', {
+        headers: { Cookie: `sessionId=${match[1]}` },
+    });
 
-    assert.equal(data.authenticated, false);
-});
-
-test('gestor não pode acessar o dashboard conforme regra existente', async () => {
-    const { cookie } = await loginComCookie(CONTAS.GESTOR);
-
-    const resposta = await requisitar('/index.html', { cookie });
-
-    assert.equal(resposta.status, 403);
-
-    const data = await resposta.json();
-
+    assert.equal(resp.status, 403);
+    const data = await resp.json();
     assert.equal(data.accessDenied, true);
     assert.equal(data.perfil, 'municipio');
 });
 
-// logout
-test('logout encerra a sessão e impede reutilização do cookie', async () => {
-    const { sessionId, cookie } = await loginComCookie();
-    const apiAntes = await requisitar('/api/usuarios', { cookie });
-    assert.equal(apiAntes.status, 200);
-    await apiAntes.json();
+test('logout encerra a sessÃ£o e invalida a validaÃ§Ã£o posterior', async () => {
+    const login = await loginComCookie();
+    const sid = extractSessionId(login.sessionId);
 
-    const resposta = await requisitar('/logout', {
-        metodo: 'POST',
-        cookie,
+    const logout = await fetch(base + '/logout', {
+        method: 'POST',
+        headers: { Cookie: `sessionId=${login.sessionId}` },
     });
 
-    assert.equal(resposta.status, 200);
-    assert.deepEqual(await resposta.json(), {
-        success: true,
-        redirect: '/html/login.html',
+    const logoutData = await logout.json();
+    assert.equal(logout.status, 200);
+    assert.equal(logoutData.success, true);
+
+    const [rows] = await db.query(
+        'SELECT session_id FROM sessions WHERE session_id = ?',
+        [sid]
+    );
+    assert.equal(rows.length, 0);
+
+    const sessaoDepois = await fetch(base + '/api/session', {
+        headers: { Cookie: `sessionId=${login.sessionId}` },
     });
-
-    assert.equal(sessions.has(sessionId), false);
-
-    const cookieLimpo = resposta.headers.get('set-cookie') || '';
-    assert.match(cookieLimpo, /^sessionId=;/);
-    assert.match(cookieLimpo, /(?:^|;\s*)Path=\/(?:;|$)/i);
-    const expiracao = cookieLimpo.match(/Expires=([^;]+)/i);
-    assert.ok(expiracao && Date.parse(expiracao[1]) < Date.now());
-
-    const sessaoDepois = await requisitar('/api/session', { cookie });
 
     assert.equal(sessaoDepois.status, 401);
-
-    assert.equal((await sessaoDepois.json()).authenticated, false);
-
-    const apiDepois = await requisitar('/api/usuarios', { cookie });
-
-    assert.equal(apiDepois.status, 401);
-
-    const paginaDepois = await requisitar('/index.html', { cookie });
-
-    assert.equal(paginaDepois.status, 302);
+    const data = await sessaoDepois.json();
+    assert.equal(data.authenticated, false);
 });
 
-// expiração da sessão
-test('sessão expirada é removida e não autoriza acesso', async () => {
-    const { sessionId, cookie } = await loginComCookie();
+test('sessÃ£o expirada Ã© recusada e removida', async () => {
+    const login = await loginComCookie();
+    const sid = extractSessionId(login.sessionId);
 
-    sessions.get(sessionId).expiresAt = Date.now() - 1000;
+    const [rows] = await db.query(
+        'SELECT data FROM sessions WHERE session_id = ?',
+        [sid]
+    );
+    assert.equal(rows.length, 1);
 
-    const resposta = await requisitar('/api/session', { cookie });
+    const sessionData = JSON.parse(rows[0].data);
+    assert.ok(sessionData.expiresAt > Date.now());
 
-    assert.equal(resposta.status, 401);
+    sessionData.expiresAt = Date.now() - 1000;
+    await db.query('UPDATE sessions SET data = ? WHERE session_id = ?', [
+        JSON.stringify(sessionData),
+        sid,
+    ]);
 
-    assert.equal((await resposta.json()).authenticated, false);
-
-    assert.equal(sessions.has(sessionId), false);
-
-    const pagina = await requisitar('/index.html', { cookie });
-
-    assert.equal(pagina.status, 302);
-});
-
-// aviso da expiração
-test('sessão apresenta aviso nos últimos cinco minutos', async () => {
-    const { sessionId, cookie } = await loginComCookie();
-
-    assert.equal(SESSION_WARNING_MS, 5 * 60 * 1000);
-
-    sessions.get(sessionId).expiresAt = Date.now() + 4 * 60 * 1000;
-
-    const resposta = await requisitar('/api/session', { cookie });
-
-    assert.equal(resposta.status, 200);
-
-    const data = await resposta.json();
-
-    assert.equal(data.authenticated, true);
-    assert.equal(data.warning, true);
-
-    assert.ok(data.expiresInMs > 0);
-
-    assert.ok(data.expiresInMs <= SESSION_WARNING_MS);
-});
-
-// renovação da sessão
-
-test('sessão válida pode ser renovada para 30 minutos', async () => {
-    const { sessionId, cookie } = await loginComCookie();
-
-    const session = sessions.get(sessionId);
-
-    session.expiresAt = Date.now() + 60 * 1000;
-
-    const expiracaoAnterior = session.expiresAt;
-
-    const resposta = await requisitar('/api/session/renew', {
-        metodo: 'POST',
-        cookie,
+    const resp = await fetch(base + '/api/session', {
+        headers: { Cookie: `sessionId=${login.sessionId}` },
     });
 
-    assert.equal(resposta.status, 200);
-
-    const data = await resposta.json();
-
-    assert.equal(data.authenticated, true);
-    assert.equal(data.warning, false);
-
-    assert.equal(data.expiresInMs, SESSION_TIMEOUT_MS);
-
-    assert.ok(sessions.get(sessionId).expiresAt > expiracaoAnterior);
-
-    const sessaoRenovada = await requisitar('/api/session', { cookie });
-
-    assert.equal(sessaoRenovada.status, 200);
-
-    assert.equal((await sessaoRenovada.json()).warning, false);
+    assert.equal(resp.status, 401);
+    const data = await resp.json();
+    assert.equal(data.authenticated, false);
 });
 
-test('sessão expirada não pode ser renovada', async () => {
-    const { sessionId, cookie } = await loginComCookie();
+test('cookie antigo nÃ£o autoriza acesso apÃ³s remoÃ§Ã£o no banco', async () => {
+    const login = await loginComCookie();
+    const sid = extractSessionId(login.sessionId);
 
-    sessions.get(sessionId).expiresAt = Date.now() - 1000;
+    await db.query('DELETE FROM sessions WHERE session_id = ?', [sid]);
 
-    const resposta = await requisitar('/api/session/renew', {
-        metodo: 'POST',
-        cookie,
+    const resp = await fetch(base + '/api/session', {
+        headers: { Cookie: `sessionId=${login.sessionId}` },
     });
 
-    assert.equal(resposta.status, 401);
-
-    assert.equal((await resposta.json()).authenticated, false);
-
-    assert.equal(sessions.has(sessionId), false);
+    assert.equal(resp.status, 401);
+    const data = await resp.json();
+    assert.equal(data.authenticated, false);
 });

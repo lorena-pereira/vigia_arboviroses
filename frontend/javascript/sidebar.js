@@ -130,13 +130,6 @@
         if (window.lucide && typeof window.lucide.createIcons === 'function') {
             window.lucide.createIcons();
         }
-
-        try {
-            const stored = JSON.parse(localStorage.getItem('usuarioLogado'));
-            if (stored) applySidebarUser(stored);
-        } catch (error) {
-            console.error('Não foi possível carregar o usuário local.', error);
-        }
     });
 
     window.applySidebarUser = applySidebarUser;

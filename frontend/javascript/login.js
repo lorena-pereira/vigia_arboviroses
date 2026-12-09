@@ -36,14 +36,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
 
             if (response.ok && data?.success) {
-                const usuarioLogado = data.user || {
-                    nome: usuario,
-                    perfil: data.profile || 'Usuário',
-                };
-                localStorage.setItem(
-                    'usuarioLogado',
-                    JSON.stringify(usuarioLogado)
-                );
                 sessionStorage.removeItem('sessionExpirationAt');
                 window.location.replace(data.redirect || '/index.html');
                 return;

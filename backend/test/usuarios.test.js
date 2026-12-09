@@ -3,25 +3,20 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { app } from '../server.js';
-import { SESSION_TIMEOUT_MS, sessions } from '../src/sessionStore.js';
-import { db, validarBancoTeste } from '../test-support/mysql-test.js';
+import { CONTAS, db, validarBancoTeste } from '../test-support/mysql-test.js';
 
 let server;
 let base;
 const usuariosCriados = new Set();
-const sessoesCriadas = new Set();
-
-const criarSessao = (usuario, perfil) => {
-    const id = randomUUID();
-    const agora = Date.now();
-    sessions.set(id, {
-        usuario,
-        perfil,
-        createdAt: agora,
-        expiresAt: agora + SESSION_TIMEOUT_MS,
+const criarSessao = async (usuario, senha) => {
+    const resposta = await fetch(`${base}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario, senha }),
     });
-    sessoesCriadas.add(id);
-    return `sessionId=${id}`;
+    assert.equal(resposta.status, 200, `Login de ${usuario}`);
+    const setCookie = resposta.headers.get('set-cookie') || '';
+    return setCookie.split(';')[0];
 };
 
 let cookieAdmin;
@@ -32,16 +27,25 @@ before(async () => {
         server = app.listen(0, '127.0.0.1', resolve);
     });
     base = `http://127.0.0.1:${server.address().port}`;
-    cookieAdmin = criarSessao('admin_teste_crud', 'ADMINISTRADOR');
+    cookieAdmin = await criarSessao(
+        CONTAS.ADMINISTRADOR.usuario,
+        CONTAS.ADMINISTRADOR.senha
+    );
 });
 
 after(async () => {
     try {
         for (const usuario of usuariosCriados) {
+            await db.execute(
+                'DELETE tl FROM TentativaLogin tl JOIN Usuario u ON u.id = tl.fk_Usuario_id WHERE u.login = ?',
+                [usuario]
+            );
+            await db.execute('DELETE FROM BloqueioLogin WHERE login = ?', [
+                usuario,
+            ]);
             await db.execute('DELETE FROM Usuario WHERE login = ?', [usuario]);
         }
     } finally {
-        for (const sessao of sessoesCriadas) sessions.delete(sessao);
         try {
             if (server) {
                 await new Promise((resolve, reject) => {
@@ -265,7 +269,7 @@ test('redefine senha com hash e permite ao próprio usuário trocá-la', async (
     assert.equal(redefinida.status, 200);
     semCredenciais(await redefinida.json());
 
-    const cookieUsuario = criarSessao(usuario.login, 'TECNICO');
+    const cookieUsuario = await criarSessao(usuario.login, senhaTemporaria);
     const senhaNova = 'SenhaNovaSegura1!';
     const trocada = await requisitar('/api/usuarios/trocar-senha', {
         method: 'POST',
@@ -288,7 +292,7 @@ test('redefine senha com hash e permite ao próprio usuário trocá-la', async (
 
 test('recusa senha atual inválida e nova senha curta', async () => {
     const usuario = await criarUsuarioFixture();
-    const cookieUsuario = criarSessao(usuario.login, 'TECNICO');
+    const cookieUsuario = await criarSessao(usuario.login, usuario.senha);
 
     const senhaAtualInvalida = await requisitar('/api/usuarios/trocar-senha', {
         method: 'POST',

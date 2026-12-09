@@ -5,17 +5,9 @@ async function validarSessao() {
         });
 
         if (response.status === 401) return null;
-        if (!response.ok || !data?.authenticated) {
+        if (!response.ok || !data?.authenticated || !data?.user) {
             throw new Error('Falha ao consultar a sessão.');
         }
-
-        localStorage.setItem(
-            'usuarioLogado',
-            JSON.stringify({
-                nome: data.user.nome,
-                perfil: data.user.perfil,
-            })
-        );
 
         return {
             ...data.user,
@@ -35,10 +27,14 @@ async function validarSessao() {
 window.validarSessao = validarSessao;
 
 async function inicializarAutenticacao() {
-    if (
-        window.location.pathname === '/' ||
-        window.location.pathname.endsWith('/login.html')
-    ) {
+    const caminhoAtual = window.location.pathname;
+    const paginaLogin =
+        caminhoAtual === '/' || caminhoAtual.endsWith('/login.html');
+    const paginaTrocaSenha = caminhoAtual.endsWith(
+        '/troca-obrigatoria-senha.html'
+    );
+
+    if (paginaLogin) {
         return null;
     }
 
@@ -52,12 +48,35 @@ async function inicializarAutenticacao() {
 
     if (!usuario) return null;
 
-    window.addEventListener('pageshow', async (event) => {
-        if (event.persisted && (await validarSessao()) === null) {
-            localStorage.removeItem('usuarioLogado');
-            window.location.replace('/html/login.html');
-        }
-    });
+    if (usuario.exigeTrocaSenha && !paginaTrocaSenha) {
+        window.location.replace('/html/troca-obrigatoria-senha.html');
+        return null;
+    }
+
+    if (!window.__authPageshowHandlerRegistered) {
+        window.__authPageshowHandlerRegistered = true;
+
+        window.addEventListener('pageshow', async (event) => {
+            if (!event.persisted) return;
+
+            const sessaoAtualizada = await validarSessao();
+
+            if (sessaoAtualizada === null) {
+                localStorage.removeItem('usuarioLogado');
+                window.location.replace('/html/login.html');
+                return;
+            }
+
+            if (
+                sessaoAtualizada?.exigeTrocaSenha &&
+                !window.location.pathname.endsWith(
+                    '/troca-obrigatoria-senha.html'
+                )
+            ) {
+                window.location.replace('/html/troca-obrigatoria-senha.html');
+            }
+        });
+    }
 
     return usuario;
 }

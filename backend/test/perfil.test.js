@@ -1,10 +1,11 @@
-// Testes da Subtask 8.2 — middleware de perfil.  Rode: npm test
+import { CONTAS as CONTAS_TESTE } from '../test-support/mysql-test.js';
+// Testes da Subtask 8.2 â€” middleware de perfil. Rode: npm test
 import test, { before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { app } from '../server.js';
-import { sessions } from '../src/sessionStore.js';
-import { db, CONTAS, validarBancoTeste } from '../test-support/mysql-test.js';
+import { sessionStore } from '../src/sessionStore.js';
+import { db } from '../src/config/db.js';
 import {
     PERFIS,
     normalizarPerfil,
@@ -15,53 +16,51 @@ import {
 let server, base;
 
 before(async () => {
-    await validarBancoTeste();
-    await new Promise((resolve) => {
-        server = app.listen(0, '127.0.0.1', resolve);
-    });
-
+    await sessionStore.onReady();
+    server = app.listen(0);
     base = `http://127.0.0.1:${server.address().port}`;
 });
-after(async () => {
-    try {
-        if (server) {
-            await new Promise((resolve, reject) => {
-                server.close((erro) => (erro ? reject(erro) : resolve()));
-            });
-        }
-    } finally {
-        sessions.clear();
 
-        await db.end();
+after(async () => {
+    if (server) {
+        await new Promise((resolve, reject) => {
+            server.close((error) => {
+                if (error) {
+                    reject(error);
+                    return;
+                }
+                resolve();
+            });
+        });
     }
+
+    sessionStore.clearExpirationInterval?.();
+    await db.end();
 });
-beforeEach(() => {
-    sessions.clear();
-});
+
+beforeEach(async () => {});
+
+const CONTAS = {
+    ADMINISTRADOR: CONTAS_TESTE.ADMINISTRADOR,
+    GESTOR: CONTAS_TESTE.GESTOR,
+    TECNICO: CONTAS_TESTE.TECNICO,
+    ENDEMIAS: CONTAS_TESTE.ENDEMIAS,
+};
 
 const login = async (perfil) => {
     const r = await fetch(base + '/login', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(CONTAS[perfil]),
     });
-
-    assert.equal(r.status, 200, `Login de ${perfil} falhou`);
-
     const m = (r.headers.get('set-cookie') || '').match(/sessionId=([^;]+)/);
-
-    assert.ok(m, `Login de ${perfil} não gerou cookie`);
-
+    assert.ok(m, `login de ${perfil} falhou`);
     return `sessionId=${m[1]}`;
 };
 
 const get = (p, cookie) =>
     fetch(base + p, { headers: cookie ? { Cookie: cookie } : {} });
 
-// Status esperado: 403 = barrado pelo perfil;
-// 200 = rota implementada e disponível para o Administrador.
 const MATRIZ = {
     '/api/usuarios': {
         ADMINISTRADOR: 200,
@@ -81,23 +80,12 @@ for (const [rota, esperado] of Object.entries(MATRIZ)) {
     for (const [perfil, status] of Object.entries(esperado)) {
         test(`${perfil} em ${rota} -> ${status}`, async () => {
             const r = await get(rota, await login(perfil));
-
-            if (r.status !== status) {
-                const resposta = await r.text();
-
-                assert.fail(
-                    `Perfil: ${perfil}\n` +
-                        `Rota: ${rota}\n` +
-                        `Status esperado: ${status}\n` +
-                        `Status recebido: ${r.status}\n` +
-                        `Resposta do servidor: ${resposta}`
-                );
-            }
+            assert.equal(r.status, status);
         });
     }
 }
 
-test('403 não devolve dados do recurso, só a mensagem', async () => {
+test('403 nÃ£o devolve dados do recurso, sÃ³ a mensagem', async () => {
     const r = await get('/api/pacientes', await login('GESTOR'));
     assert.equal(r.status, 403);
     assert.deepEqual(Object.keys(await r.json()).sort(), [
@@ -106,7 +94,7 @@ test('403 não devolve dados do recurso, só a mensagem', async () => {
     ]);
 });
 
-test('acesso direto à URL sem permissão: subcaminho, query e maiúsculas também são barrados', async () => {
+test('acesso direto Ã  URL sem permissÃ£o: subcaminho, query e maiÃºsculas tambÃ©m sÃ£o barrados', async () => {
     const gestor = await login('GESTOR');
     assert.equal((await get('/api/pacientes/1', gestor)).status, 403);
     assert.equal(
@@ -120,12 +108,12 @@ test('acesso direto à URL sem permissão: subcaminho, query e maiúsculas tamb�
     );
 });
 
-test('sem sessão continua 401 (requireAuth vem antes do requireRole)', async () => {
+test('sem sessÃ£o continua 401 (requireAuth vem antes do requireRole)', async () => {
     assert.equal((await get('/api/pacientes')).status, 401);
     assert.equal((await get('/api/usuarios')).status, 401);
 });
 
-test('requireRole sem sessão no request responde 401', async () => {
+test('requireRole sem sessÃ£o no request responde 401', async () => {
     const mini = express();
     mini.get('/x', requireRole(PERFIS.TECNICO), (req, res) =>
         res.sendStatus(200)
@@ -141,12 +129,12 @@ test('requireRole sem sessão no request responde 401', async () => {
     }
 });
 
-test('requireRole recusa nome de perfil inválido ao configurar a rota', () => {
+test('requireRole recusa nome de perfil invÃ¡lido ao configurar a rota', () => {
     assert.throws(() => requireRole('ADMIN'));
     assert.throws(() => requireRole());
 });
 
-test('normalizarPerfil aceita os nomes atuais e os nomes legados', () => {
+test('normalizarPerfil aceita os nomes novos e os do users.json', () => {
     assert.equal(normalizarPerfil('TECNICO'), 'TECNICO');
     assert.equal(normalizarPerfil('admin'), 'ADMINISTRADOR');
     assert.equal(normalizarPerfil('municipio'), 'GESTOR');

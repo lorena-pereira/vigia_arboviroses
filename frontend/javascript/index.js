@@ -1,8 +1,4 @@
 ﻿document.addEventListener('DOMContentLoaded', async () => {
-    const usuarioLogado = JSON.parse(
-        localStorage.getItem('usuarioLogado') || 'null'
-    );
-
     const perfilLabels = {
         admin: 'Administrador',
         municipio: 'Município',
@@ -42,10 +38,6 @@
         if (nameElement) nameElement.textContent = nome;
         if (roleElement) roleElement.textContent = cargo;
     };
-
-    if (usuarioLogado) {
-        atualizarUsuarioTopo(usuarioLogado);
-    }
 
     const sessaoValida = await window.inicializarAutenticacao();
 

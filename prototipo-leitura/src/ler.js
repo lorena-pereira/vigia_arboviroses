@@ -5,13 +5,15 @@ import { DBFFile } from 'dbffile';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import console from 'node:console';
+import process from 'node:process';
+import { performance } from 'node:perf_hooks';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const pastaAmostras = path.resolve(__dirname, '../amostras');
 
-// Reconhece letras acentuadas maiúsculas e minúsculas.
 const regexAcentos = /[áàâãéêíóôõúüç]/i;
 
 function possuiAcentos(valor) {
@@ -36,6 +38,10 @@ function exibirResultado(titulo, registros) {
   console.table(registros);
 
   const camposTexto = [
+    'Nome do paciente',
+    'Nome da mãe',
+    'Município',
+    'Bairro',
     'NM_PACIENT',
     'NM_MAE',
     'MUNICIP',
@@ -68,7 +74,6 @@ async function verificarArquivo(caminho) {
   }
 }
 
-// Leitura com ExcelJS.
 async function lerXlsxExcelJS(caminho) {
   const workbook = new ExcelJS.Workbook();
 
@@ -107,7 +112,6 @@ async function lerXlsxExcelJS(caminho) {
   return linhas;
 }
 
-// Leitura com SheetJS para comparação.
 async function lerXlsxSheetJS(caminho) {
   const workbook = XLSX.readFile(caminho, {
     cellDates: true
@@ -127,16 +131,13 @@ async function lerXlsxSheetJS(caminho) {
   });
 }
 
-// Leitura com dbffile.
 async function lerDbf(caminho) {
   const arquivo = await DBFFile.open(caminho);
 
   console.log('\nCampos encontrados no DBF:');
   console.table(arquivo.fields);
 
-  const registros = await arquivo.readRecords(100000);
-
-  return registros;
+  return await arquivo.readRecords(100000);
 }
 
 async function executarLeitura(nome, funcao) {
@@ -231,6 +232,7 @@ async function main() {
 
   if (dbf !== null) {
     console.log(`DBF: ${dbf.length} registros lidos.`);
+
     console.log(
       'Acentuação preservada:',
       verificarAcentos(

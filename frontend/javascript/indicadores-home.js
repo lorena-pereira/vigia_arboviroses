@@ -34,9 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const lerAno = (valor) => {
         const ano = Number(valor);
-        return Number.isInteger(ano) && ano >= 1900 && ano <= 9999
-            ? ano
-            : null;
+        return Number.isInteger(ano) && ano >= 1900 && ano <= 9999 ? ano : null;
     };
 
     const lerSerie = (serie) => {
@@ -138,12 +136,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const grafico = new window.Chart(canvas, {
             type: 'line',
             data: {
-                labels: semanas.map((semana) => `SE ${String(semana).padStart(2, '0')}`),
+                labels: semanas.map(
+                    (semana) => `SE ${String(semana).padStart(2, '0')}`
+                ),
                 datasets: [
                     {
                         label: String(anoReferencia),
-                        data: semanas.map((semana) =>
-                            valoresReferencia.get(semana) ?? null
+                        data: semanas.map(
+                            (semana) => valoresReferencia.get(semana) ?? null
                         ),
                         borderColor: corReferencia,
                         backgroundColor: corReferencia,
@@ -157,8 +157,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         ? [
                               {
                                   label: String(anoComparacao),
-                                  data: semanas.map((semana) =>
-                                      valoresComparacao.get(semana) ?? null
+                                  data: semanas.map(
+                                      (semana) =>
+                                          valoresComparacao.get(semana) ?? null
                                   ),
                                   borderColor: corComparacao,
                                   backgroundColor: corComparacao,
@@ -219,7 +220,9 @@ document.addEventListener('DOMContentLoaded', () => {
             ? anoReferencia
             : series[0]?.ano;
         const comparacao =
-            anoComparacao && anoComparacao !== referencia && anoTemDados(anoComparacao)
+            anoComparacao &&
+            anoComparacao !== referencia &&
+            anoTemDados(anoComparacao)
                 ? anoComparacao
                 : null;
 
@@ -303,7 +306,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const url = query.size ? `${endpoint}?${query}` : endpoint;
             const { response, data } = await window.apiFetch(url);
             if (!response.ok || !data?.success || !Array.isArray(data.series)) {
-                throw new Error(data?.message || 'Não foi possível carregar os indicadores.');
+                throw new Error(
+                    data?.message || 'Não foi possível carregar os indicadores.'
+                );
             }
 
             const series = data.series.map(lerSerie).filter(Boolean);
@@ -343,7 +348,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (variacaoStatus) variacaoStatus.textContent = '';
             statusElement.textContent =
                 'Não foi possível carregar os indicadores. Tente atualizar em instantes.';
-            console.error('Erro ao carregar indicadores epidemiológicos:', error);
+            console.error(
+                'Erro ao carregar indicadores epidemiológicos:',
+                error
+            );
         } finally {
             carregando = false;
             atualizarButton.disabled = false;

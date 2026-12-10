@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import {
     buscarNotificacao,
+    listarReferencias,
     salvarNotificacao,
+    versaoNotificacao,
     listarNotificacoes,
 } from '../repositories/notificacaoRepository.js';
 
@@ -34,7 +36,8 @@ async function salvar(req, res, id) {
         const resultado = await salvarNotificacao(
             dados,
             req.session.usuario,
-            id
+            id,
+            req.get('If-Match')
         );
 
         if (resultado.semPermissao) {
@@ -44,7 +47,15 @@ async function salvar(req, res, id) {
             });
         }
         if (resultado.inexistente) return notificacaoInexistente(res);
+        if (resultado.desatualizada) {
+            return res.status(412).json({
+                success: false,
+                message:
+                    'Esta ficha foi alterada desde a abertura. Confira suas anotações e reabra o caso antes de salvar.',
+            });
+        }
         if (resultado.referenciaInvalida) return referenciaInvalida(res);
+        res.set('ETag', versaoNotificacao(resultado.notificacao));
         return res.status(id === undefined ? 201 : 200).json({
             success: true,
             notificacao: resultado.notificacao,
@@ -89,6 +100,14 @@ function idInvalido(res) {
 
 router.post('/', (req, res) => salvar(req, res));
 
+router.get('/referencias', async (_req, res) => {
+    try {
+        return res.json(await listarReferencias());
+    } catch (erro) {
+        return erroInterno(res, 'carregar referências da', erro);
+    }
+});
+
 router.get('/:id', async (req, res) => {
     const id = parametroInteiro(req.params.id);
     if (!inteiroPositivo(id)) return idInvalido(res);
@@ -96,6 +115,7 @@ router.get('/:id', async (req, res) => {
     try {
         const notificacao = await buscarNotificacao(id);
         if (!notificacao) return notificacaoInexistente(res);
+        res.set('ETag', versaoNotificacao(notificacao));
         return res.json({ success: true, notificacao });
     } catch (erro) {
         return erroInterno(res, 'consultar', erro);

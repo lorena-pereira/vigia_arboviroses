@@ -49,7 +49,12 @@ app.use(sessionMiddleware);
 // Proteção das páginas internas.
 app.use(requirePageAuth);
 
-// Restrição do dashboard para o perfil município.
+app.get(
+    ['/notificacao.html', '/html/notificacao.html'],
+    requireRole(PERFIS.TECNICO),
+    (req, res) => res.sendFile(path.join(__dirname, 'views/notificacao.html'))
+);
+
 app.use((req, res, next) => {
     if (req.path !== '/index.html' && req.path !== '/html/index.html') {
         return next();

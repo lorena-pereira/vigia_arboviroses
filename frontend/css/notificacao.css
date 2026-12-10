@@ -1,0 +1,107 @@
+.ficha {
+    margin: 0 auto;
+}
+.ficha .abrir-caso,
+.ficha [role='tablist'] {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.abrir-caso input {
+    width: 7em;
+    margin-left: 6px;
+}
+.abrir-caso input,
+.ficha textarea {
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font: inherit;
+}
+.abrir-caso a {
+    color: #1d4ed8;
+}
+#mensagem {
+    margin: 12px 0;
+    color: #334155;
+}
+#mensagem.erro {
+    color: #991b1b;
+}
+.ficha #editor {
+    margin: 0;
+    min-width: 0;
+}
+.ficha [role='tablist'] {
+    border-bottom: 1px solid #cbd5e1;
+    gap: 4px;
+}
+.ficha [role='tab'] {
+    padding: 10px 14px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: #475569;
+    font: inherit;
+    cursor: pointer;
+}
+.ficha [role='tab'][aria-selected='true'] {
+    color: #1d4ed8;
+    border-bottom-color: currentColor;
+    font-weight: 600;
+}
+.ficha [role='tabpanel'] {
+    padding: 24px 0;
+}
+.ficha .input-group {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+}
+.ficha .input-group span,
+#ajuda-paciente {
+    font-size: 14px;
+    color: #475569;
+}
+#ajuda-paciente,
+.exame .form-grid {
+    margin-bottom: 18px;
+}
+.ficha textarea {
+    width: 100%;
+    resize: vertical;
+}
+.ficha :focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: 2px;
+}
+@media (max-width: 760px) {
+    body {
+        height: auto;
+        overflow: auto;
+    }
+    .app-container {
+        flex-direction: column;
+        height: auto;
+    }
+    .sidebar {
+        width: 100%;
+    }
+    .sidebar-header,
+    .sidebar-footer,
+    .sidebar-nav {
+        padding: 8px 16px;
+    }
+    .sidebar-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+    .ficha,
+    .ficha .cadastro-form {
+        padding: 16px;
+    }
+    .ficha .form-grid {
+        grid-template-columns: 1fr;
+    }
+}

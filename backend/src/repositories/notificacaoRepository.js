@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
     camposExame,
     DadosNotificacaoInvalidos,
@@ -29,7 +30,15 @@ const tabelasNotificacoes = `
     JOIN Doenca d ON d.id = n.fk_Doenca_id
     JOIN Unidade u ON u.id = n.fk_Unidade_Notificacao_id`;
 
-export async function listarNotificacoes(limite, deslocamento, filtros) {
+export async function listarReferencias() {
+    const [[agravos], [unidades]] = await Promise.all([
+        db.execute('SELECT id, nome FROM Doenca ORDER BY nome, id'),
+        db.execute('SELECT id, nome FROM Unidade ORDER BY nome, id'),
+    ]);
+    return { agravos, unidades };
+}
+
+export async function listarNotificacoes(limite, deslocamento, filtros = {}) {
     const condicoes = [];
     const valores = [];
     let tabelas = tabelasNotificacoes;
@@ -98,6 +107,7 @@ export async function listarNotificacoes(limite, deslocamento, filtros) {
 
 const selecaoDetalhes = `
     ${selecaoNotificacoes},
+    n.prontuario,
     n.uf, n.municipio, n.fk_Endereco_id AS endereco_id,
     n.fk_Unidade_Acompanhamento_id AS unidade_acompanhamento_id,
     DATE_FORMAT(n.data_investigacao, '%Y-%m-%d') AS data_investigacao,
@@ -205,7 +215,20 @@ async function salvarExames(conexao, id, tecnicoId, exames) {
     }
 }
 
-export async function salvarNotificacao({ campos, exames }, login, id) {
+export function versaoNotificacao(caso) {
+    return (
+        '"' +
+        createHash('sha256').update(JSON.stringify(caso)).digest('hex') +
+        '"'
+    );
+}
+
+export async function salvarNotificacao(
+    { campos, exames },
+    login,
+    id,
+    versaoEsperada
+) {
     const conexao = await db.getConnection();
     try {
         await conexao.beginTransaction();
@@ -223,6 +246,16 @@ export async function salvarNotificacao({ campos, exames }, login, id) {
         if (edicao && !anterior) {
             await conexao.rollback();
             return { inexistente: true };
+        }
+        if (edicao && versaoEsperada) {
+            const atuais = await lerExames(conexao, id);
+            if (
+                versaoNotificacao({ ...anterior, exames: atuais }) !==
+                versaoEsperada
+            ) {
+                await conexao.rollback();
+                return { desatualizada: true };
+            }
         }
 
         const caso = { ...anterior, ...campos };

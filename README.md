@@ -99,7 +99,9 @@ O MySQL calcula a semana e o ano epidemiológico a partir de `data_1_sintoma`. Q
 
 Use em `paciente_id` o ID devolvido em `paciente.id` por `POST /api/pacientes`.
 
-Em um banco já inicializado, aplique os arquivos pendentes de `backend/database/migrations` em ordem numérica antes de subir a API. A Sprint 7 precisa da migração `004_detalhes_notificacao.sql`. Um volume novo do MySQL recebe as migrações automaticamente pelo Compose.
+Em um banco já inicializado, aplique os arquivos pendentes de `backend/database/migrations` em ordem numérica antes de subir a API, incluindo `007_prontuario_notificacao.sql`. Um volume novo do MySQL recebe as migrações automaticamente pelo Compose.
+
+O Técnico de Vigilância acessa a ficha pelo menu **Notificações**. Para criar um caso, informe o ID de um paciente já cadastrado no MySQL. Para reabrir, use o ID da ficha ou o endereço `/notificacao.html?id=123`. O campo opcional `prontuario` guarda as anotações do técnico sobre o caso.
 
 ### API de notificações
 
@@ -108,6 +110,7 @@ As rotas abaixo exigem sessão de **Técnico de Vigilância**. A resposta de cri
 | Método e rota | Operação |
 | --- | --- |
 | `GET /api/notificacoes` | Listar resumos com `pagina` e `limite`. |
+| `GET /api/notificacoes/referencias` | Obter os IDs e nomes de agravos e unidades para o formulário. |
 | `GET /api/notificacoes/:id` | Abrir o caso com seus exames. |
 | `POST /api/notificacoes` | Criar caso. Campos obrigatórios: `numero_sinan`, `paciente_id`, `agravo_id`, `unidade_id` e `data_notificacao`. |
 | `PATCH /api/notificacoes/:id` | Alterar os campos enviados. Omissões preservam os valores atuais. |
@@ -130,6 +133,7 @@ Para limpar os filtros, faça uma nova requisição sem esses parâmetros e volt
 | `idade_min`, `idade_max` | Idade em anos completos na data da notificação, entre 0 e 150. Casos sem data de nascimento ficam fora ao usar esse filtro. |
 | `semana_epidemiologica`, `ano_epidemiologico` | Semana (1 a 53) e ano epidemiológico calculados pela data dos primeiros sintomas. |
 | `status` | `CONFIRMADO`, `DESCARTADO` ou `SEM_CLASSIFICACAO` (casos cujo status é `null`). |
+A tela envia apenas os campos alterados. Ao editar, usa o `ETag` do caso no cabeçalho `If-Match`. Se alguém já alterou a ficha, a API responde com HTTP 412 e o formulário mantém os dados digitados. Ao integrar a reimportação (7.1.3), uma atualização sem novos dados manuais deve omitir `prontuario` e `exames` para preservar os complementos existentes.
 
 ## Arquitetura do backend
 

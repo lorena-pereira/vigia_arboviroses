@@ -53,7 +53,7 @@
                     </div>
                 </div>
 
-                <a href="#" class="nav-item">
+                <a href="/notificacao.html" class="nav-item ${current.endsWith('/notificacao.html') ? 'active' : ''}" data-tecnico-only hidden>
                     <i data-lucide="file-text"></i>
                     <span>Notificações</span>
                 </a>

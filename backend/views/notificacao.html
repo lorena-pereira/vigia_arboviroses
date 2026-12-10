@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="pt-BR">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Ficha de notificação | Vigia Arboviroses</title>
+        <link rel="stylesheet" href="/css/index.css" />
+        <link rel="stylesheet" href="/css/pacientes.css" />
+        <link rel="stylesheet" href="/css/notificacao.css" />
+        <script defer src="https://unpkg.com/lucide@latest"></script>
+        <script defer src="/javascript/api.js"></script>
+        <script defer src="/javascript/auth.js"></script>
+        <script defer src="/javascript/toast.js"></script>
+        <script defer src="/javascript/sidebar.js"></script>
+        <script defer src="/javascript/notificacao.js"></script>
+    </head>
+    <body>
+        <div class="app-container">
+            <aside class="sidebar" data-shared-sidebar></aside>
+            <main class="main-content">
+                <header class="topbar">
+                    <div class="page-title"><h1>Ficha de notificação</h1></div>
+                </header>
+                <div class="dashboard-content ficha">
+                    <form action="/notificacao.html" class="abrir-caso">
+                        <label
+                            >ID da ficha
+                            <input
+                                type="number"
+                                name="id"
+                                min="1"
+                                max="4294967295"
+                                required /></label
+                        ><button class="btn-secondary">Abrir ficha</button
+                        ><a href="/notificacao.html">Nova ficha</a>
+                    </form>
+                    <p role="status" id="mensagem">Carregando ficha…</p>
+                    <form
+                        id="ficha"
+                        class="cadastro-form"
+                        autocomplete="off"
+                        novalidate
+                    >
+                        <fieldset id="editor" disabled>
+                            <legend id="titulo-ficha">Nova notificação</legend>
+                            <div role="tablist" aria-label="Seções da ficha">
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    id="aba-gerais"
+                                    aria-controls="gerais"
+                                    aria-selected="true"
+                                    tabindex="0"
+                                >
+                                    Dados gerais
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    id="aba-residencia"
+                                    aria-controls="residencia"
+                                    aria-selected="false"
+                                    tabindex="-1"
+                                >
+                                    Residência
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    id="aba-clinicos"
+                                    aria-controls="clinicos"
+                                    aria-selected="false"
+                                    tabindex="-1"
+                                >
+                                    Clínicos
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    id="aba-exames"
+                                    aria-controls="exames"
+                                    aria-selected="false"
+                                    tabindex="-1"
+                                >
+                                    Laboratoriais
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    id="aba-evolucao"
+                                    aria-controls="evolucao"
+                                    aria-selected="false"
+                                    tabindex="-1"
+                                >
+                                    Evolução
+                                </button>
+                            </div>
+                            <section
+                                role="tabpanel"
+                                id="gerais"
+                                aria-labelledby="aba-gerais"
+                            >
+                                <p id="ajuda-paciente">
+                                    Informe o ID do paciente no cadastro
+                                    municipal. Os campos com * são obrigatórios.
+                                </p>
+                                <div class="form-grid">
+                                    <label class="input-group">
+                                        <span>Número SINAN *</span>
+                                        <input
+                                            name="numero_sinan"
+                                            required
+                                            type="text"
+                                            maxlength="30"
+                                            pattern=".*\S.*"
+                                        />
+                                    </label>
+                                    <label class="input-group">
+                                        <span>ID do paciente cadastrado *</span>
+                                        <input
+                                            name="paciente_id"
+                                            required
+                                            type="number"
+                                            min="1"
+                                            max="4294967295"
+                                            step="1"
+                                            aria-describedby="ajuda-paciente"
+                                        />
+                                    </label>
+                                    <label class="input-group">
+                                        <span>Agravo *</span>
+                                        <select name="agravo_id" required>
+                                            <option value="">Selecione</option>
+                                        </select>
+                                    </label>
+                                    <label class="input-group">
+                                        <span>Unidade notificadora *</span>
+                                        <select name="unidade_id" required>
+                                            <option value="">Selecione</option>
+                                        </select>
+                                    </label>
+                                    <label class="input-group">
+                                        <span>Data da notificação *</span>
+                                        <input
+                                            name="data_notificacao"
+                                            required
+                                            type="date"
+                                        />
+                                    </label>
+                                    <label class="input-group">
+                                        <span>Data da investigação</span>
+                                        <input
+                                            name="data_investigacao"
+                                            type="date"
+                                        />
+                                    </label>
+                                    <label class="input-group">
+                                        <span>Unidade de acompanhamento</span>
+                                        <select
+                                            name="unidade_acompanhamento_id"
+                                        >
+                                            <option value="">Selecione</option>
+                                        </select>
+                                    </label>
+                                    <label class="input-group">
+                                        <span>Escolaridade</span>
+                                        <select name="escolaridade">
+                                            <option value="">Selecione</option>
+                                            <option value="ANALFABETO">
+                                                Analfabeto
+                                            </option>
+                                            <option
+                                                value="FUNDAMENTAL_1_A_4_INCOMPLETO"
+                                            >
+                                                1ª a 4ª série incompleta
+                                            </option>
+                                            <option
+                                                value="FUNDAMENTAL_4_COMPLETO"
+                                            >
+                                                4ª série completa
+                                            </option>
+                                            <option
+                                                value="FUNDAMENTAL_5_A_8_INCOMPLETO"
+                                            >
+                                                5ª a 8ª série incompleta
+                                            </option>
+                                            <option
+                                                value="FUNDAMENTAL_COMPLETO"
+                                            >
+                                                Fundamental completo
+                                            </option>
+                                            <option value="MEDIO_INCOMPLETO">
+                                                Médio incompleto
+                                            </option>
+                                            <option value="MEDIO_COMPLETO">
+                                                Médio completo
+                                            </option>
+                                            <option value="SUPERIOR_INCOMPLETO">
+                                                Superior incompleto
+                                            </option>
+                                            <option value="SUPERIOR_COMPLETO">
+                                                Superior completo
+                                            </option>
+                                            <option value="IGNORADO">
+                                                Ignorado
+                                            </option>
+                                            <option value="NAO_SE_APLICA">
+                                                Não se aplica
+                                            </option>
+                                        </select>
+                                    </label>
+                                </div>
+                            </section>
+                            <section
+                                role="tabpanel"
+                                id="residencia"
+                                aria-labelledby="aba-residencia"
+                                hidden
+                            >
+                                <div class="form-grid">
+                                    <label class="input-group">
+                                        <span>Município</span>
+                                        <input
+                                            name="municipio"
+                                            type="text"
+                                            maxlength="100"
+                                        />
+                                    </label>
+                                    <label class="input-group">
+                                        <span>UF</span>
+                                        <input
+                                            name="uf"
+                                            type="text"
+                                            maxlength="2"
+                                            pattern="[A-Za-z]{2}"
+                                            title="Use a sigla de duas letras da UF"
+                                        />
+                                    </label>
+                                    <label class="input-group">
+                                        <span>ID do endereço cadastrado</span>
+                                        <input
+                                            name="endereco_id"
+                                            type="number"
+                                            min="1"
+                                            max="4294967295"
+                                            step="1"
+                                        />
+                                    </label>
+                                </div>
+                            </section>
+                            <section
+                                role="tabpanel"
+                                id="clinicos"
+                                aria-labelledby="aba-clinicos"
+                                hidden
+                            >
+                                <div class="form-grid">
+                                    <label class="input-group">
+                                        <span>Data dos primeiros sintomas</span>
+                                        <input
+                                            name="data_1_sintoma"
+                                            type="date"
+                                        />
+                                    </label>
+                                    <label class="input-group">
+                                        <span>Hospitalização</span>
+                                        <select name="hospitalizado">
+                                            <option value="">Selecione</option>
+                                            <option value="SIM">Sim</option>
+                                            <option value="NAO">Não</option>
+                                            <option value="IGNORADO">
+                                                Ignorado
+                                            </option>
+                                        </select>
+                                    </label>
+                                    <label class="input-group">
+                                        <span>Gestante</span>
+                                        <select name="gestante">
+                                            <option value="">Selecione</option>
+                                            <option value="PRIMEIRO_TRIMESTRE">
+                                                Primeiro trimestre
+                                            </option>
+                                            <option value="SEGUNDO_TRIMESTRE">
+                                                Segundo trimestre
+                                            </option>
+                                            <option value="TERCEIRO_TRIMESTRE">
+                                                Terceiro trimestre
+                                            </option>
+                                            <option
+                                                value="IDADE_GESTACIONAL_IGNORADA"
+                                            >
+                                                Idade gestacional ignorada
+                                            </option>
+                                            <option value="NAO">Não</option>
+                                            <option value="NAO_SE_APLICA">
+                                                Não se aplica
+                                            </option>
+                                            <option value="IGNORADO">
+                                                Ignorado
+                                            </option>
+                                        </select>
+                                    </label>
+                                    <label class="input-group">
+                                        <span
+                                            >Sinais de alarme da dengue (um por
+                                            linha)</span
+                                        >
+                                        <textarea
+                                            name="sinais_alarme"
+                                            rows="3"
+                                        ></textarea>
+                                    </label>
+                                    <label class="input-group">
+                                        <span
+                                            >Sinais de gravidade da dengue (um
+                                            por linha)</span
+                                        >
+                                        <textarea
+                                            name="sinais_gravidade"
+                                            rows="3"
+                                        ></textarea>
+                                    </label>
+                                    <label class="input-group">
+                                        <span>Complemento do prontuário</span>
+                                        <textarea
+                                            name="prontuario"
+                                            rows="3"
+                                            maxlength="16000"
+                                        ></textarea>
+                                    </label>
+                                </div>
+                            </section>
+                            <section
+                                role="tabpanel"
+                                id="exames"
+                                aria-labelledby="aba-exames"
+                                hidden
+                            >
+                                <div id="lista-exames"></div>
+                                <button
+                                    type="button"
+                                    class="btn-secondary"
+                                    id="adicionar-exame"
+                                >
+                                    Adicionar exame
+                                </button>
+                            </section>
+                            <section
+                                role="tabpanel"
+                                id="evolucao"
+                                aria-labelledby="aba-evolucao"
+                                hidden
+                            >
+                                <div class="form-grid">
+                                    <label class="input-group">
+                                        <span>Evolução do caso</span>
+                                        <select name="evolucao_caso">
+                                            <option value="">Selecione</option>
+                                            <option value="CURA">Cura</option>
+                                            <option value="OBITO_PELO_AGRAVO">
+                                                Óbito pelo agravo
+                                            </option>
+                                            <option
+                                                value="OBITO_POR_OUTRAS_CAUSAS"
+                                            >
+                                                Óbito por outras causas
+                                            </option>
+                                            <option
+                                                value="OBITO_EM_INVESTIGACAO"
+                                            >
+                                                Óbito em investigação
+                                            </option>
+                                            <option value="IGNORADO">
+                                                Ignorado
+                                            </option>
+                                        </select>
+                                    </label>
+                                    <label class="input-group">
+                                        <span>Classificação final</span>
+                                        <select name="classificacao_final">
+                                            <option value="">Selecione</option>
+                                            <option value="DESCARTADO">
+                                                Descartado
+                                            </option>
+                                            <option value="DENGUE">
+                                                Dengue
+                                            </option>
+                                            <option
+                                                value="DENGUE_COM_SINAIS_DE_ALARME"
+                                            >
+                                                Dengue com sinais de alarme
+                                            </option>
+                                            <option value="DENGUE_GRAVE">
+                                                Dengue grave
+                                            </option>
+                                            <option value="CHIKUNGUNYA">
+                                                Chikungunya
+                                            </option>
+                                            <option value="ZIKA">Zika</option>
+                                        </select>
+                                    </label>
+                                    <label class="input-group">
+                                        <span>Critério de confirmação</span>
+                                        <select name="criterio_confirmacao">
+                                            <option value="">Selecione</option>
+                                            <option value="LABORATORIAL">
+                                                Laboratorial
+                                            </option>
+                                            <option
+                                                value="CLINICO_EPIDEMIOLOGICO"
+                                            >
+                                                Clínico-epidemiológico
+                                            </option>
+                                            <option value="EM_INVESTIGACAO">
+                                                Em investigação
+                                            </option>
+                                        </select>
+                                    </label>
+                                    <label class="input-group">
+                                        <span>Data do encerramento</span>
+                                        <input
+                                            name="data_encerramento"
+                                            type="date"
+                                        />
+                                    </label>
+                                </div>
+                            </section>
+                            <div class="form-actions">
+                                <button type="submit" class="btn-primary">
+                                    Salvar ficha
+                                </button>
+                            </div>
+                        </fieldset>
+                    </form>
+                </div>
+            </main>
+        </div>
+        <template id="modelo-exame"
+            ><fieldset class="exame">
+                <legend></legend>
+                <div class="form-grid">
+                    <label class="input-group">
+                        <span>Tipo de exame *</span>
+                        <select name="tipo_exame" required>
+                            <option value="">Selecione</option>
+                            <option value="NS1">NS1</option>
+                            <option value="SOROLOGIA_IGM">Sorologia IgM</option>
+                            <option value="RT_PCR">RT-PCR</option>
+                            <option value="ISOLAMENTO_VIRAL">
+                                Isolamento viral
+                            </option>
+                            <option value="PRNT">PRNT</option>
+                            <option value="IMUNOHISTOQUIMICA">
+                                Imuno-histoquímica
+                            </option>
+                            <option value="HISTOPATOLOGIA">
+                                Histopatologia
+                            </option>
+                            <option value="OUTRO">Outro</option>
+                        </select>
+                    </label>
+                    <label class="input-group">
+                        <span>Requisição GAL</span>
+                        <input
+                            name="numero_requisicao_gal"
+                            type="text"
+                            maxlength="40"
+                        />
+                    </label>
+                    <label class="input-group">
+                        <span>Data de solicitação</span>
+                        <input name="data_solicitacao" type="date" />
+                    </label>
+                    <label class="input-group">
+                        <span>Data de coleta</span>
+                        <input name="data_coleta" type="date" />
+                    </label>
+                    <label class="input-group">
+                        <span>Data do resultado</span>
+                        <input name="data_resultado" type="date" />
+                    </label>
+                    <label class="input-group">
+                        <span>Situação</span>
+                        <select name="situacao_exame">
+                            <option value="">Selecione</option>
+                            <option value="SOLICITADO">Solicitado</option>
+                            <option value="AGUARDANDO_COLETA">
+                                Aguardando coleta
+                            </option>
+                            <option value="COLETADO">Coletado</option>
+                            <option value="EM_ANALISE">Em análise</option>
+                            <option value="CONCLUIDO">Concluído</option>
+                            <option value="CANCELADO">Cancelado</option>
+                        </select>
+                    </label>
+                    <label class="input-group">
+                        <span>Resultado</span>
+                        <select name="resultado">
+                            <option value="">Selecione</option>
+                            <option value="POSITIVO">Positivo</option>
+                            <option value="NEGATIVO">Negativo</option>
+                            <option value="REAGENTE">Reagente</option>
+                            <option value="NAO_REAGENTE">Não reagente</option>
+                            <option value="INCONCLUSIVO">Inconclusivo</option>
+                            <option value="NAO_REALIZADO">Não realizado</option>
+                        </select>
+                    </label>
+                    <label class="input-group">
+                        <span>Observação do exame</span>
+                        <textarea
+                            name="observacao"
+                            rows="3"
+                            maxlength="16000"
+                        ></textarea>
+                    </label>
+                </div>
+                <button type="button" class="btn-secondary remover-exame">
+                    Remover exame
+                </button>
+            </fieldset></template
+        >
+    </body>
+</html>

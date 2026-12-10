@@ -32,6 +32,7 @@ const camposObrigatorios = {
 };
 
 const camposOpcionais = {
+    prontuario: texto(16000),
     data_1_sintoma: dataValida,
     data_investigacao: dataValida,
     data_encerramento: dataValida,
@@ -71,7 +72,7 @@ export const camposExame = {
     ),
     numero_requisicao_gal: texto(40),
     situacao_exame: opcoes(
-        'SOLICITADO AGUARDANDO_COLETA EM_ANALISE CONCLUIDO CANCELADO'
+        'SOLICITADO AGUARDANDO_COLETA COLETADO EM_ANALISE CONCLUIDO CANCELADO'
     ),
     observacao: texto(16000),
 };

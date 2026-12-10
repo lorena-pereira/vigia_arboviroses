@@ -7,6 +7,10 @@
 
         <link rel="stylesheet" href="../css/index.css" />
         <script src="https://unpkg.com/lucide@latest"></script>
+        <script
+            defer
+            src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"
+        ></script>
         <script src="../javascript/auth.js"></script>
         <script src="../javascript/toast.js"></script>
         <script src="../javascript/api.js"></script>
@@ -38,7 +42,7 @@
 
                 <!-- conteúdo do dashboard -->
                 <div class="dashboard-content">
-                    <!-- cards de estatísticas -->
+                    <!-- indicadores reais -->
                     <div class="stats-grid">
                         <div class="stat-card">
                             <div class="stat-header">
@@ -58,36 +62,93 @@
                                 Consultando o banco de dados...
                             </div>
                         </div>
-
-                        <div class="stat-card">
-                            <div class="stat-header">
-                                <h3>Casos Prováveis (Ativos)</h3>
-                                <div class="icon-wrapper red">
-                                    <i data-lucide="alert-triangle"></i>
-                                </div>
-                            </div>
-                            <div class="stat-value">320</div>
-                            <div class="stat-desc">Aguardando investigação</div>
-                        </div>
-
-                        <div class="stat-card">
-                            <div class="stat-header">
-                                <h3>Denúncias Abertas</h3>
-                                <div class="icon-wrapper yellow">
-                                    <i data-lucide="map-pin"></i>
-                                </div>
-                            </div>
-                            <div class="stat-value">34</div>
-                            <div class="stat-desc">
-                                Focos de risco reportados
-                            </div>
-                        </div>
                     </div>
+
+                    <section
+                        class="indicator-section"
+                        aria-labelledby="indicator-title"
+                    >
+                        <div class="indicator-toolbar">
+                            <div>
+                                <h2 id="indicator-title">
+                                    Casos e incidência por semana epidemiológica
+                                </h2>
+                                <p>Compare a série semanal entre dois anos.</p>
+                            </div>
+                            <div class="indicator-filters">
+                                <label>
+                                    Ano de referência
+                                    <select id="ano-referencia" disabled></select>
+                                </label>
+                                <label>
+                                    Comparar com
+                                    <select id="ano-comparacao" disabled></select>
+                                </label>
+                                <button
+                                    id="atualizar-indicadores"
+                                    class="refresh-button"
+                                    type="button"
+                                >
+                                    Atualizar
+                                </button>
+                            </div>
+                        </div>
+
+                        <p
+                            id="indicadores-status"
+                            class="indicator-status"
+                            role="status"
+                            aria-live="polite"
+                        >
+                            Carregando indicadores...
+                        </p>
+
+                        <div class="charts-grid">
+                            <article class="chart-card">
+                                <h3>Casos por semana epidemiológica</h3>
+                                <p
+                                    id="casos-status"
+                                    class="chart-status"
+                                    role="status"
+                                    aria-live="polite"
+                                ></p>
+                                <div class="chart-container">
+                                    <canvas
+                                        id="casos-chart"
+                                        aria-label="Gráfico de casos por semana epidemiológica, comparando dois anos"
+                                        role="img"
+                                    ></canvas>
+                                </div>
+                            </article>
+                            <article class="chart-card">
+                                <h3>Incidência por 100 mil habitantes</h3>
+                                <p
+                                    id="incidencia-status"
+                                    class="chart-status"
+                                    role="status"
+                                    aria-live="polite"
+                                ></p>
+                                <div class="chart-container">
+                                    <canvas
+                                        id="incidencia-chart"
+                                        aria-label="Gráfico de incidência por semana epidemiológica, comparando dois anos"
+                                        role="img"
+                                    ></canvas>
+                                </div>
+                            </article>
+                        </div>
+                        <p
+                            id="variacao-status"
+                            class="variation-status"
+                            aria-live="polite"
+                        ></p>
+                    </section>
                 </div>
             </main>
         </div>
 
         <script src="../javascript/sidebar.js"></script>
+        <script src="../javascript/indicadores-home.js"></script>
         <script src="../javascript/index.js"></script>
         <script>
             if (window.lucide && typeof window.lucide.createIcons === 'function') {

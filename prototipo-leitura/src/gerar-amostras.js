@@ -3,6 +3,8 @@ import ExcelJS from 'exceljs';
 import { DBFFile } from 'dbffile';
 import fs from 'node:fs';
 import path from 'node:path';
+import console from 'node:console';
+import process from 'node:process';
 
 const pastaAmostras = path.resolve('amostras');
 
@@ -92,7 +94,6 @@ async function gerarXlsx() {
     path.join(pastaAmostras, 'notificacoes.xlsx')
   );
 
-  // Arquivo XLSX válido, mas sem registros.
   const vazio = new ExcelJS.Workbook();
   vazio.addWorksheet('Notificacoes');
 
@@ -100,10 +101,9 @@ async function gerarXlsx() {
     path.join(pastaAmostras, 'vazio.xlsx')
   );
 
-  // Arquivo propositalmente inválido.
   fs.writeFileSync(
     path.join(pastaAmostras, 'invalido.xlsx'),
-    'Este arquivo não contém uma planilha XLSX válida.'
+    'Arquivo XLSX propositalmente inválido.'
   );
 
   console.log('Amostras XLSX geradas.');
@@ -137,16 +137,15 @@ async function gerarDbf() {
 
   await dbf.appendRecords(registrosDbf);
 
-  // DBF válido sem registros.
-  const dbfVazio = await DBFFile.create(
+  // Cria DBF vazio, sem registros.
+  await DBFFile.create(
     path.join(pastaAmostras, 'vazio.dbf'),
     campos
   );
 
-  // Arquivo propositalmente inválido.
   fs.writeFileSync(
     path.join(pastaAmostras, 'invalido.dbf'),
-    'Este arquivo não contém uma estrutura DBF válida.'
+    'Arquivo DBF propositalmente inválido.'
   );
 
   console.log('Amostras DBF geradas.');

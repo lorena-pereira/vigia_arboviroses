@@ -1,0 +1,16 @@
+
+{
+  "name": "prototipo-leitura-sinan",
+  "version": "1.0.0",
+  "description": "Prototipo de leitura de arquivos XLSX e DBF para o projeto Vigia Arboviroses",
+  "type": "module",
+  "scripts": {
+    "start": "node src/ler.js",
+    "gerar-amostras": "node src/gerar-amostras.js"
+  },
+  "dependencies": {
+    "dbffile": "^1.12.0",
+    "exceljs": "^4.4.0",
+    "xlsx": "^0.18.5"
+  }
+}

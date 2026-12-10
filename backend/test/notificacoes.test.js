@@ -565,8 +565,9 @@ test('persiste dados clínicos, evolução, exames e classificação e permite r
     const criacao = await requisitar('POST', {
         body: dadosNotificacao({
             municipio: 'Município fictício',
+            prontuario: 'Anotação manual do primeiro atendimento',
             sinais_alarme: ['Dor abdominal intensa'],
-            exames: [{ tipo_exame: 'NS1' }],
+            exames: [{ tipo_exame: 'NS1', situacao_exame: 'COLETADO' }],
         }),
     });
     assert.equal(criacao.status, 201);
@@ -594,6 +595,10 @@ test('persiste dados clínicos, evolução, exames e classificação e permite r
     const { notificacao } = await reabertura.json();
     assert.deepEqual(notificacao, (await alteracao.json()).notificacao);
     assert.equal(notificacao.municipio, 'Município fictício');
+    assert.equal(
+        notificacao.prontuario,
+        'Anotação manual do primeiro atendimento'
+    );
     assert.deepEqual(notificacao.sinais_alarme, ['Dor abdominal intensa']);
     assert.equal(notificacao.evolucao_caso, 'CURA');
     assert.equal(
@@ -603,6 +608,7 @@ test('persiste dados clínicos, evolução, exames e classificação e permite r
     assert.equal(notificacao.status, 'CONFIRMADO');
     assert.equal(notificacao.exames[0].id, exame.id);
     assert.equal(notificacao.exames[0].resultado, 'POSITIVO');
+    assert.equal(notificacao.exames[0].situacao_exame, 'COLETADO');
 
     const invalida = await requisitar('PATCH', {
         consulta,
@@ -614,6 +620,63 @@ test('persiste dados clínicos, evolução, exames e classificação e permite r
     assert.equal(invalida.status, 400);
     const aposFalha = await requisitar('GET', { consulta });
     assert.deepEqual((await aposFalha.json()).notificacao, notificacao);
+});
+
+test('a ficha usa os catálogos do banco e exige perfil técnico para abrir', async () => {
+    const resposta = await requisitar('GET', { consulta: '/referencias' });
+    const { unidades, agravos } = await resposta.json();
+    assert.ok(unidades.some((unidade) => unidade.id === fixture.unidade_id));
+    assert.ok(agravos.some((agravo) => agravo.id === fixture.agravo_id));
+    for (const caminho of ['/notificacao.html', '/html/notificacao.html']) {
+        for (const perfil of ['TECNICO', ...perfisBloqueados, null]) {
+            const pagina = await fetch(base + caminho, {
+                redirect: 'manual',
+                headers: perfil ? { Cookie: cookies.get(perfil) } : {},
+            });
+            assert.equal(
+                pagina.status,
+                perfil === 'TECNICO' ? 200 : perfil ? 403 : 302
+            );
+        }
+    }
+});
+
+test('edição de uma ficha desatualizada preserva exames e anotações mais recentes', async () => {
+    const criacao = await requisitar('POST', { body: dadosNotificacao() });
+    const { notificacao } = await criacao.json();
+    const consulta = '/' + notificacao.id;
+    const editar = (versao, body) =>
+        fetch(base + rota + consulta, {
+            method: 'PATCH',
+            headers: {
+                Cookie: cookies.get('TECNICO'),
+                'Content-Type': 'application/json',
+                'If-Match': versao,
+            },
+            body: JSON.stringify(body),
+        });
+    const versao = criacao.headers.get('etag');
+    assert.equal(
+        (await requisitar('GET', { consulta })).headers.get('etag'),
+        versao
+    );
+    assert.equal(
+        (
+            await editar(versao, {
+                prontuario: 'Revisado',
+                exames: [{ tipo_exame: 'NS1' }],
+            })
+        ).status,
+        200
+    );
+    assert.equal(
+        (await editar(versao, { prontuario: 'Anterior', exames: [] })).status,
+        412
+    );
+    const final = (await (await requisitar('GET', { consulta })).json())
+        .notificacao;
+    assert.equal(final.prontuario, 'Revisado');
+    assert.equal(final.exames.length, 1);
 });
 
 test('rejeita classificações inconsistentes e permite confirmar pelo critério clínico-epidemiológico ou descartar', async () => {

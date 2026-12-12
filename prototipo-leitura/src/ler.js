@@ -1,251 +1,328 @@
+// Protótipo 6.5.2: comparação de leitores XLSX e DBF.
 
-import ExcelJS from 'exceljs';
-import XLSX from 'xlsx';
-import { DBFFile } from 'dbffile';
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import {
+  existsSync,
+  statSync,
+  openSync,
+  readSync,
+  closeSync
+} from 'node:fs';
+
 import { fileURLToPath } from 'node:url';
-import console from 'node:console';
-import process from 'node:process';
-import { performance } from 'node:perf_hooks';
+import path from 'node:path';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const DIR = fileURLToPath(new URL('../amostras/', import.meta.url));
 
-const pastaAmostras = path.resolve(__dirname, '../amostras');
+const DBF_ENCODING = 'windows-1252';
 
-const regexAcentos = /[áàâãéêíóôõúüç]/i;
+// LEITURA XLSX COM EXCELJS
 
-function possuiAcentos(valor) {
-  return regexAcentos.test(String(valor ?? ''));
-}
+async function xlsxExcelJS(file) {
+  const { default: ExcelJS } = await import('exceljs');
 
-function verificarAcentos(registros, campos) {
-  return registros.some((registro) =>
-    campos.some((campo) => possuiAcentos(registro[campo]))
-  );
-}
+  const wb = new ExcelJS.Workbook();
 
-function exibirResultado(titulo, registros) {
-  console.log(`\n========== ${titulo} ==========`);
-  console.log(`Quantidade de registros: ${registros.length}`);
+  await wb.xlsx.readFile(file);
 
-  if (registros.length === 0) {
-    console.log('Nenhum registro encontrado.');
-    return;
+  const ws = wb.worksheets[0];
+
+  if (!ws) {
+    throw new Error('planilha sem abas');
   }
 
-  console.table(registros);
+  const headers = [];
 
-  const camposTexto = [
-    'Nome do paciente',
-    'Nome da mãe',
-    'Município',
-    'Bairro',
-    'NM_PACIENT',
-    'NM_MAE',
-    'MUNICIP',
-    'BAIRRO'
-  ];
-
-  console.log(
-    'Acentuação identificada:',
-    verificarAcentos(registros, camposTexto) ? 'SIM' : 'NÃO'
-  );
-}
-
-async function verificarArquivo(caminho) {
-  try {
-    const dados = await fs.readFile(caminho);
-
-    if (dados.length === 0) {
-      console.log(`Arquivo vazio: ${path.basename(caminho)}`);
-      return false;
-    }
-
-    return true;
-  } catch (erro) {
-    console.error(
-      `Não foi possível acessar ${path.basename(caminho)}:`,
-      erro.message
-    );
-
-    return false;
-  }
-}
-
-async function lerXlsxExcelJS(caminho) {
-  const workbook = new ExcelJS.Workbook();
-
-  await workbook.xlsx.readFile(caminho);
-
-  const worksheet = workbook.worksheets[0];
-
-  if (!worksheet) {
-    return [];
-  }
-
-  const linhas = [];
-  let cabecalho = [];
-
-  worksheet.eachRow((row, numero) => {
-    const valores = row.values.slice(1);
-
-    if (numero === 1) {
-      cabecalho = valores.map((valor) => String(valor ?? ''));
-      return;
-    }
-
-    const registro = {};
-
-    cabecalho.forEach((campo, indice) => {
-      registro[campo] = valores[indice] ?? null;
-    });
-
-    if (Object.values(registro).some(
-      (valor) => valor !== null && valor !== ''
-    )) {
-      linhas.push(registro);
-    }
+  ws.getRow(1).eachCell((cell, col) => {
+    headers[col] = String(cell.value);
   });
 
-  return linhas;
+  const rows = [];
+
+  ws.eachRow((row, number) => {
+    if (number === 1) return;
+
+    const item = {};
+
+    headers.forEach((header, col) => {
+      if (header) {
+        item[header] = row.getCell(col).value ?? null;
+      }
+    });
+
+    rows.push(item);
+  });
+
+  return rows;
 }
 
-async function lerXlsxSheetJS(caminho) {
-  const workbook = XLSX.readFile(caminho, {
+// LEITURA XLSX COM SHEETJS
+
+async function xlsxSheetJS(file) {
+  const imported = await import('xlsx');
+
+  const XLSX = imported.default ?? imported;
+
+  const workbook = XLSX.readFile(file, {
     cellDates: true
   });
 
-  const primeiraPlanilha = workbook.SheetNames[0];
+  const sheet = workbook.Sheets[
+    workbook.SheetNames[0]
+  ];
 
-  if (!primeiraPlanilha) {
-    return [];
+  if (!sheet) {
+    throw new Error('planilha sem abas');
   }
 
-  const worksheet = workbook.Sheets[primeiraPlanilha];
-
-  return XLSX.utils.sheet_to_json(worksheet, {
+  return XLSX.utils.sheet_to_json(sheet, {
     defval: null,
-    raw: true
+    raw: true,
+    dateNF: 'yyyy-mm-dd'
   });
 }
 
-async function lerDbf(caminho) {
-  const arquivo = await DBFFile.open(caminho);
+// LEITURA DBF COM DBFFILE
 
-  console.log('\nCampos encontrados no DBF:');
-  console.table(arquivo.fields);
+async function dbfDbffile(file) {
+  const { DBFFile } = await import('dbffile');
 
-  return await arquivo.readRecords(100000);
+  const dbf = await DBFFile.open(file, {
+    encoding: DBF_ENCODING
+  });
+
+  return dbf.readRecords(dbf.recordCount);
 }
 
-async function executarLeitura(nome, funcao) {
-  const caminho = path.join(pastaAmostras, nome);
+// LEITURA DBF COM SHAPEFILE
 
-  console.log(`\n\nTestando: ${nome}`);
+async function dbfShapefile(file) {
+  const imported = await import('shapefile');
 
-  if (!(await verificarArquivo(caminho))) {
-    return null;
+  const openDbf =
+    imported.openDbf ?? imported.default?.openDbf;
+
+  if (!openDbf) {
+    throw new Error(
+      'a biblioteca shapefile não disponibilizou openDbf'
+    );
   }
+
+  const source = await openDbf(file, {
+    encoding: DBF_ENCODING
+  });
+
+  const rows = [];
+
+  for (;;) {
+    const result = await source.read();
+
+    if (result.done) break;
+
+    rows.push(result.value);
+  }
+
+  return rows;
+}
+
+// BIBLIOTECAS COMPARADAS
+
+export const LEITORES = {
+  xlsx: {
+    exceljs: xlsxExcelJS,
+    sheetjs: xlsxSheetJS
+  },
+
+  dbf: {
+    dbffile: dbfDbffile,
+    shapefile: dbfShapefile
+  }
+};
+
+// VALIDAÇÃO DOS ARQUIVOS
+
+function validarArquivo(formato, file) {
+  if (!existsSync(file)) {
+    throw new Error(`arquivo não encontrado: ${file}`);
+  }
+
+  if (statSync(file).size === 0) {
+    throw new Error('arquivo vazio (0 bytes)');
+  }
+
+  const header = Buffer.alloc(4);
+
+  const fd = openSync(file, 'r');
 
   try {
-    const inicio = performance.now();
-    const registros = await funcao(caminho);
-    const fim = performance.now();
+    readSync(fd, header, 0, header.length, 0);
+  } finally {
+    closeSync(fd);
+  }
 
-    exibirResultado(nome, registros);
-
-    console.log(
-      `Tempo de leitura: ${(fim - inicio).toFixed(2)} ms`
+  if (
+    formato === 'xlsx' &&
+    !(header[0] === 0x50 && header[1] === 0x4b)
+  ) {
+    throw new Error(
+      'arquivo inválido: conteúdo não corresponde a XLSX'
     );
+  }
 
-    return registros;
-  } catch (erro) {
-    console.error(
-      `Falha controlada na leitura de ${nome}: ${erro.message}`
+  if (
+    formato === 'dbf' &&
+    ![
+      0x02, 0x03, 0x30, 0x31, 0x32,
+      0x43, 0x63, 0x83, 0x8b, 0xcb, 0xf5
+    ].includes(header[0])
+  ) {
+    throw new Error(
+      'arquivo inválido: assinatura DBF não reconhecida'
     );
-
-    return null;
   }
 }
+
+// FUNÇÃO PRINCIPAL DE LEITURA
+
+export async function lerArquivo(
+  formato,
+  biblioteca,
+  file
+) {
+  if (!LEITORES[formato]?.[biblioteca]) {
+    throw new Error(
+      `leitor não suportado: ${formato}/${biblioteca}`
+    );
+  }
+
+  validarArquivo(formato, file);
+
+  return LEITORES[formato][biblioteca](file);
+}
+
+// RESUMO DOS RESULTADOS
+
+export function resumir(rows) {
+  const first = rows[0] ?? {};
+
+  const values = Object.values(first);
+
+  const name =
+    rows
+      .map((row) => row.NOME ?? row.nome ?? '')
+      .find(Boolean) ?? '';
+
+  const date = first.DT_NOTIF ?? first.dt_notif ?? null;
+
+  const age = first.IDADE ?? first.idade ?? null;
+
+  return {
+    linhas: rows.length,
+
+    tipoNome: typeof name,
+
+    tipoIdade:
+      age == null ? 'null/vazio' : typeof age,
+
+    tipoData:
+      date instanceof Date
+        ? 'Date'
+        : date == null
+          ? 'null/vazio'
+          : typeof date,
+
+    acentoJoao: rows.some(
+      (row) =>
+        String(row.NOME ?? row.nome ?? '')
+          .normalize('NFC')
+          .toLowerCase() === 'joão da silva'
+    ),
+
+    acentoMaria: rows.some(
+      (row) =>
+        String(row.NOME ?? row.nome ?? '')
+          .normalize('NFC')
+          .toLowerCase() === 'maria conceição'
+    ),
+
+    campoVazio: rows.some((row) =>
+      Object.values(row).some(
+        (value) => value == null || value === ''
+      )
+    ),
+
+    mojibake: /Ã|Â|�/.test(JSON.stringify(values))
+  };
+}
+
+// EXECUÇÃO DOS TESTES DE LEITURA
 
 async function main() {
-  console.log('========================================');
-  console.log(' PROTÓTIPO DE LEITURA XLSX E DBF - SINAN');
-  console.log(' PROJETO VIGIA ARBOVIROSES');
-  console.log('========================================');
+  const args = process.argv.slice(2);
 
-  const excelJS = await executarLeitura(
-    'notificacoes.xlsx',
-    lerXlsxExcelJS
-  );
+  const cases = args.length
+    ? args.map((file) => [
+        file.toLowerCase().endsWith('.dbf')
+          ? 'dbf'
+          : 'xlsx',
+        file
+      ])
+    : ['exemplo', 'sem-registros', 'vazio', 'invalido']
+        .flatMap((name) => [
+          ['xlsx', path.join(DIR, `${name}.xlsx`)],
+          ['dbf', path.join(DIR, `${name}.dbf`)]
+        ]);
 
-  const sheetJS = await executarLeitura(
-    'notificacoes.xlsx',
-    lerXlsxSheetJS
-  );
+  const report = [];
 
-  const dbf = await executarLeitura(
-    'notificacoes.dbf',
-    lerDbf
-  );
+  for (const [format, file] of cases) {
+    for (const library of Object.keys(LEITORES[format])) {
+      const label =
+        `${format}/${library} — ${path.basename(file)}`;
 
-  console.log('\n========== COMPARAÇÃO XLSX ==========');
+      try {
+        const rows = await lerArquivo(
+          format,
+          library,
+          file
+        );
 
-  if (excelJS !== null && sheetJS !== null) {
-    console.log('ExcelJS:', excelJS.length, 'registros');
-    console.log('SheetJS:', sheetJS.length, 'registros');
+        const result = resumir(rows);
 
-    console.log(
-      'Mesma quantidade de registros:',
-      excelJS.length === sheetJS.length ? 'SIM' : 'NÃO'
-    );
+        console.log(`\n[${label}]`);
 
-    console.log(
-      'ExcelJS preservou acentos:',
-      verificarAcentos(
-        excelJS,
-        ['Nome do paciente', 'Nome da mãe']
-      ) ? 'SIM' : 'NÃO'
-    );
+        console.table(rows);
 
-    console.log(
-      'SheetJS preservou acentos:',
-      verificarAcentos(
-        sheetJS,
-        ['Nome do paciente', 'Nome da mãe']
-      ) ? 'SIM' : 'NÃO'
-    );
-  } else {
-    console.log('Não foi possível comparar as bibliotecas.');
+        report.push({
+          caso: label,
+          resultado: 'OK',
+          ...result
+        });
+      } catch (error) {
+        console.log(
+          `\n[${label}] ERRO tratado: ${error.message}`
+        );
+
+        report.push({
+          caso: label,
+          resultado: `ERRO: ${error.message}`
+        });
+      }
+    }
   }
 
-  console.log('\n========== TESTES DE ARQUIVOS ==========');
+  console.log('\n===== RESUMO DA COMPARAÇÃO =====');
 
-  await executarLeitura('vazio.xlsx', lerXlsxExcelJS);
-  await executarLeitura('vazio.dbf', lerDbf);
-  await executarLeitura('invalido.xlsx', lerXlsxExcelJS);
-  await executarLeitura('invalido.dbf', lerDbf);
+  console.table(report);
 
-  console.log('\n========== RESULTADO DBF ==========');
-
-  if (dbf !== null) {
-    console.log(`DBF: ${dbf.length} registros lidos.`);
-
-    console.log(
-      'Acentuação preservada:',
-      verificarAcentos(
-        dbf,
-        ['NM_PACIENT', 'NM_MAE', 'MUNICIP', 'BAIRRO']
-      ) ? 'SIM' : 'NÃO'
-    );
-  }
-
-  console.log('\nProtótipo finalizado.');
+  console.log(
+    `Encoding DBF configurado: ${DBF_ENCODING}`
+  );
 }
 
-main().catch((erro) => {
-  console.error('Erro inesperado:', erro);
-  process.exitCode = 1;
-});
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) ===
+    fileURLToPath(import.meta.url)
+) {
+  await main();
+}

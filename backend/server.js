@@ -29,6 +29,7 @@ import {
 import notificacoesRoutes from './src/routes/notificacoes.js';
 import pacientesRoutes from './src/routes/pacientes.js';
 import usuariosRoutes from './src/routes/usuarios.js';
+import importacoesRoutes from './src/routes/importacoes.js';
 
 export { validarSessao };
 

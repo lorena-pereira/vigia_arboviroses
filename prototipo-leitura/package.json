@@ -1,16 +1,18 @@
-
 {
-  "name": "prototipo-leitura-sinan",
-  "version": "1.0.0",
-  "description": "Prototipo de leitura de arquivos XLSX e DBF para o projeto Vigia Arboviroses",
   "type": "module",
+  "name": "prototipo-leitura-xlsx-dbf",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Protótipo 6.5.2 - comparação de leitura XLSX e DBF para a importação SINAN",
   "scripts": {
+    "gerar-amostras": "node src/gerar-amostras.js",
     "start": "node src/ler.js",
-    "gerar-amostras": "node src/gerar-amostras.js"
+    "test": "node --test src/ler.test.js"
   },
   "dependencies": {
     "dbffile": "^1.12.0",
     "exceljs": "^4.4.0",
+    "shapefile": "^0.6.6",
     "xlsx": "^0.18.5"
   }
 }

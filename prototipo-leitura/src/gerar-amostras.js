@@ -1,7 +1,10 @@
 // Gera exclusivamente dados fictícios para validar a leitura XLSX/DBF.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+
+import { Buffer } from 'node:buffer';
+import { console } from 'node:console';
+import { URL, fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const DIR = fileURLToPath(new URL('../amostras/', import.meta.url));

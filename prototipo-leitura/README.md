@@ -1,99 +1,72 @@
+# Protótipo 6.5.2 — leitura de XLSX e DBF
 
-# Protótipo de Leitura XLSX e DBF — Vigia Arboviroses
+Este protótipo compara bibliotecas de leitura dos formatos XLSX e DBF antes da implementação da importação na Sprint 7 (atividade 7.2.2).
 
-## 1. Objetivo
+Todos os dados gerados são fictícios.
 
-Este protótipo faz parte da atividade 6.5.2 do projeto ACEX II.
+## Requisitos
 
-Seu objetivo é testar bibliotecas Node.js para leitura de arquivos XLSX e DBF, considerando a futura importação de dados do SINAN na Sprint 7.
+- Node.js 18 ou superior.
+- npm.
+- Acesso à internet na primeira instalação.
 
-## 2. Tecnologias utilizadas
+## Execução
 
-- Node.js
-- ExcelJS: leitura de arquivos XLSX.
-- SheetJS: alternativa para comparação de arquivos XLSX.
-- dbffile: leitura de arquivos DBF.
+Execute os comandos dentro da pasta `prototipo-leitura`:
 
-## 3. Estrutura
-
-```text
-prototipo-leitura/
-├── amostras/
-├── src/
-│   ├── ler.js
-│   └── gerar-amostras.js
-├── package.json
-├── README.md
-└── RESULTADO.md
-```
-
-## 4. Como executar
-
-É necessário ter o Node.js instalado.
-
-Abra o terminal dentro da pasta prototipo-leitura.
-
-### Instalar dependências
-
-```bash
 npm install
-```
-
-### Gerar arquivos de exemplo
-
-```bash
 npm run gerar-amostras
-```
-
-O comando gera:
-
-- notificacoes.xlsx
-- notificacoes.dbf
-- vazio.xlsx
-- vazio.dbf
-- invalido.xlsx
-- invalido.dbf
-
-### Executar o protótipo
-
-```bash
 npm start
-```
+npm test
 
-## 5. Dados utilizados
+## Amostras
 
-As amostras são fictícias e inspiradas em campos da Ficha de Notificação Individual do SINAN.
+O comando `npm run gerar-amostras` cria a pasta `amostras/` com:
 
-São utilizados campos como:
+- exemplo.xlsx e exemplo.dbf
+- sem-registros.xlsx e sem-registros.dbf
+- vazio.xlsx e vazio.dbf
+- invalido.xlsx e invalido.dbf
 
-- Número da notificação;
-- Data da notificação;
-- Nome do paciente;
-- Data de nascimento;
-- Sexo;
-- Cartão SUS;
-- Nome da mãe;
-- UF;
-- Município;
-- Bairro;
-- Presença de exantema.
+As amostras contemplam:
+- Dados textuais e numéricos.
+- Nomes com acentuação.
+- Datas.
+- Campos vazios.
+- Arquivos válidos sem registros.
+- Arquivos vazios e inválidos.
 
-Nenhum dado pessoal real deve ser utilizado nos testes.
+## Bibliotecas comparadas
 
-## 6. Critérios de comparação
+| Formato | Biblioteca | Objetivo |
+|---|---|---|
+| XLSX | ExcelJS | Verificar tipos e datas |
+| XLSX | SheetJS | Comparar tipos e datas |
+| DBF | dbffile | Verificar leitura e encoding |
+| DBF | shapefile | Comparar leitura DBF |
 
-As bibliotecas são avaliadas considerando:
+## Encoding DBF
 
-1. Capacidade de leitura;
-2. Preservação de caracteres acentuados;
-3. Reconhecimento de datas;
-4. Tratamento de campos vazios;
-5. Comportamento diante de arquivos inválidos;
-6. Quantidade de registros recuperados;
-7. Facilidade de integração com Node.js.
+O protótipo configura `windows-1252` (CP1252) para os leitores DBF.
 
-## 7. Importância para a Sprint 7
+O gerador utiliza o language driver byte `0x03` e grava os caracteres de teste em codificação compatível com os caracteres utilizados nas amostras.
 
-Os resultados deste protótipo servirão de referência para a escolha das bibliotecas utilizadas no processo de upload e importação dos arquivos do SINAN.
+A codificação de arquivos reais do SINAN deverá ser confirmada com uma amostra oficial.
 
-O protótipo não realiza importação de dados reais nem grava registros no banco de dados principal.
+## Resultados
+
+Os resultados e a justificativa da escolha das bibliotecas estão documentados em [RESULTADO.md](./RESULTADO.md).
+
+Não considere uma biblioteca aprovada antes da execução dos testes.
+
+## Estrutura
+
+prototipo-leitura/
+├── README.md
+├── RESULTADO.md
+├── package.json
+├── src/
+│   ├── gerar-amostras.js
+│   ├── ler.js
+│   └── ler.test.js
+└── amostras/

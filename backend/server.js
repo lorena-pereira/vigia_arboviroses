@@ -127,6 +127,11 @@ app.use(authRoutes);
 
 // Todas as APIs seguintes exigem sessão válida.
 app.use('/api', requireAuth);
+app.use(
+    '/api/importacoes',
+    requireRole(PERFIS.TECNICO),
+    importacoesRoutes
+);
 
 // Troca da própria senha: disponível para qualquer perfil autenticado.
 app.post('/api/usuarios/trocar-senha', async (req, res, next) => {

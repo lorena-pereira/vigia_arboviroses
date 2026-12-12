@@ -8,7 +8,10 @@ import {
   closeSync
 } from 'node:fs';
 
-import { fileURLToPath } from 'node:url';
+import { Buffer } from 'node:buffer';
+import { console } from 'node:console';
+import process from 'node:process';
+import { URL, fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const DIR = fileURLToPath(new URL('../amostras/', import.meta.url));

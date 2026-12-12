@@ -29,6 +29,7 @@ import {
 import notificacoesRoutes from './src/routes/notificacoes.js';
 import pacientesRoutes from './src/routes/pacientes.js';
 import usuariosRoutes from './src/routes/usuarios.js';
+import importacoesRoutes from './src/routes/importacoes.js';
 
 export { validarSessao };
 
@@ -127,6 +128,11 @@ app.use(authRoutes);
 
 // Todas as APIs seguintes exigem sessão válida.
 app.use('/api', requireAuth);
+app.use(
+    '/api/importacoes',
+    requireRole(PERFIS.TECNICO),
+    importacoesRoutes
+);
 
 // Troca da própria senha: disponível para qualquer perfil autenticado.
 app.post('/api/usuarios/trocar-senha', async (req, res, next) => {

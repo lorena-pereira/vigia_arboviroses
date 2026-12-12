@@ -1,166 +1,172 @@
+// Gera exclusivamente dados fictícios para validar a leitura XLSX/DBF.
 
-import ExcelJS from 'exceljs';
-import { DBFFile } from 'dbffile';
-import fs from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import console from 'node:console';
-import process from 'node:process';
 
-const pastaAmostras = path.resolve('amostras');
+const DIR = fileURLToPath(new URL('../amostras/', import.meta.url));
 
-fs.mkdirSync(pastaAmostras, { recursive: true });
+mkdirSync(DIR, { recursive: true });
 
-const notificacoes = [
+export const LINHAS = [
   {
-    NUM_NOTIF: '202600001',
-    DT_NOTIF: new Date(2026, 0, 15),
-    NM_PACIENT: 'João da Silva',
-    DT_NASC: new Date(1995, 4, 10),
-    SEXO: 'M',
-    CNS: '123456789012345',
-    NM_MAE: 'Maria Conceição',
-    UF: 'BA',
-    MUNICIP: 'Vitória da Conquista',
-    BAIRRO: 'Centro',
-    EXANTEMA: '2'
+    nome: 'João da Silva',
+    municipio: 'Vitória da Conquista',
+    agravo: 'Dengue',
+    data: '2026-03-15',
+    idade: 34
   },
   {
-    NUM_NOTIF: '202600002',
-    DT_NOTIF: new Date(2026, 1, 20),
-    NM_PACIENT: 'Ana Júlia Santos',
-    DT_NASC: new Date(2001, 7, 22),
-    SEXO: 'F',
-    CNS: '987654321098765',
-    NM_MAE: 'Cláudia Santos',
-    UF: 'BA',
-    MUNICIP: 'Vitória da Conquista',
-    BAIRRO: 'Candeias',
-    EXANTEMA: '1'
+    nome: 'MARIA CONCEIÇÃO',
+    municipio: 'Itapetinga',
+    agravo: 'Chikungunya',
+    data: '2026-04-02',
+    idade: 58
   },
   {
-    NUM_NOTIF: '202600003',
-    DT_NOTIF: new Date(2026, 2, 5),
-    NM_PACIENT: 'José Antônio',
-    DT_NASC: new Date(1988, 10, 3),
-    SEXO: 'M',
-    CNS: '',
-    NM_MAE: 'Rita de Cássia',
-    UF: 'BA',
-    MUNICIP: 'Barreiras',
-    BAIRRO: 'Centro',
-    EXANTEMA: '9'
+    nome: 'josé ávila',
+    municipio: 'Brumado',
+    agravo: 'Zika',
+    data: '2026-05-20',
+    idade: 7
   },
   {
-    NUM_NOTIF: '202600004',
-    DT_NOTIF: new Date(2026, 3, 12),
-    NM_PACIENT: 'Mariana Oliveira',
-    DT_NASC: new Date(2010, 5, 18),
-    SEXO: 'F',
-    CNS: '456789012345678',
-    NM_MAE: 'Patrícia Oliveira',
-    UF: 'BA',
-    MUNICIP: 'Salvador',
-    BAIRRO: '',
-    EXANTEMA: '2'
+    nome: 'Ângela Müller',
+    municipio: 'Poções',
+    agravo: 'Dengue',
+    data: '2026-06-01',
+    idade: 41
+  },
+  {
+    nome: '',
+    municipio: 'Barra do Choça',
+    agravo: 'Dengue',
+    data: '',
+    idade: null
   }
 ];
 
-async function gerarXlsx() {
-  const workbook = new ExcelJS.Workbook();
-  const worksheet = workbook.addWorksheet('Notificacoes');
+async function gerarXlsx(nome, linhas) {
+  const { default: ExcelJS } = await import('exceljs');
 
-  worksheet.columns = [
-    { header: 'Número da notificação', key: 'NUM_NOTIF', width: 22 },
-    { header: 'Data da notificação', key: 'DT_NOTIF', width: 20 },
-    { header: 'Nome do paciente', key: 'NM_PACIENT', width: 25 },
-    { header: 'Data de nascimento', key: 'DT_NASC', width: 20 },
-    { header: 'Sexo', key: 'SEXO', width: 10 },
-    { header: 'Cartão SUS', key: 'CNS', width: 20 },
-    { header: 'Nome da mãe', key: 'NM_MAE', width: 25 },
-    { header: 'UF', key: 'UF', width: 8 },
-    { header: 'Município', key: 'MUNICIP', width: 28 },
-    { header: 'Bairro', key: 'BAIRRO', width: 20 },
-    { header: 'Exantema', key: 'EXANTEMA', width: 12 }
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Notificacoes');
+
+  ws.columns = [
+    { header: 'NOME', key: 'nome', width: 30 },
+    { header: 'MUNICIPIO', key: 'municipio', width: 30 },
+    { header: 'AGRAVO', key: 'agravo', width: 18 },
+    {
+      header: 'DT_NOTIF',
+      key: 'data',
+      style: { numFmt: 'dd/mm/yyyy' }
+    },
+    { header: 'IDADE', key: 'idade' }
   ];
 
-  for (const registro of notificacoes) {
-    worksheet.addRow(registro);
+  for (const linha of linhas) {
+    ws.addRow({
+      ...linha,
+      data: linha.data
+        ? new Date(`${linha.data}T00:00:00.000Z`)
+        : null
+    });
   }
 
-  worksheet.getColumn('DT_NOTIF').numFmt = 'dd/mm/yyyy';
-  worksheet.getColumn('DT_NASC').numFmt = 'dd/mm/yyyy';
-
-  await workbook.xlsx.writeFile(
-    path.join(pastaAmostras, 'notificacoes.xlsx')
-  );
-
-  const vazio = new ExcelJS.Workbook();
-  vazio.addWorksheet('Notificacoes');
-
-  await vazio.xlsx.writeFile(
-    path.join(pastaAmostras, 'vazio.xlsx')
-  );
-
-  fs.writeFileSync(
-    path.join(pastaAmostras, 'invalido.xlsx'),
-    'Arquivo XLSX propositalmente inválido.'
-  );
-
-  console.log('Amostras XLSX geradas.');
+  await wb.xlsx.writeFile(path.join(DIR, nome));
 }
 
-async function gerarDbf() {
-  const campos = [
-    { name: 'NUM_NOTIF', type: 'C', size: 12 },
-    { name: 'DT_NOTIF', type: 'D' },
-    { name: 'NM_PACIENT', type: 'C', size: 60 },
-    { name: 'DT_NASC', type: 'D' },
-    { name: 'SEXO', type: 'C', size: 1 },
-    { name: 'CNS', type: 'C', size: 15 },
-    { name: 'NM_MAE', type: 'C', size: 60 },
-    { name: 'UF', type: 'C', size: 2 },
-    { name: 'MUNICIP', type: 'C', size: 40 },
-    { name: 'BAIRRO', type: 'C', size: 40 },
-    { name: 'EXANTEMA', type: 'C', size: 1 }
-  ];
+// DBF dBase III: campos de texto em Windows-1252 (CP1252).
 
-  const registrosDbf = notificacoes.map((registro) => ({
-    ...registro
-  }));
+const CAMPOS = [
+  ['NOME', 'C', 30],
+  ['MUNICIPIO', 'C', 30],
+  ['AGRAVO', 'C', 15],
+  ['DT_NOTIF', 'D', 8],
+  ['IDADE', 'N', 3]
+];
 
-  const arquivo = path.join(
-    pastaAmostras,
-    'notificacoes.dbf'
+function gerarDbf(nome, linhas) {
+  const recLen =
+    1 + CAMPOS.reduce((soma, campo) => soma + campo[2], 0);
+
+  const headerLen = 32 + CAMPOS.length * 32 + 1;
+
+  const buf = Buffer.alloc(
+    headerLen + linhas.length * recLen + 1
   );
 
-  const dbf = await DBFFile.create(arquivo, campos);
+  buf[0] = 0x03;
+  buf[1] = 126;
+  buf[2] = 12;
+  buf[3] = 12;
 
-  await dbf.appendRecords(registrosDbf);
+  buf.writeUInt32LE(linhas.length, 4);
+  buf.writeUInt16LE(headerLen, 8);
+  buf.writeUInt16LE(recLen, 10);
 
-  // Cria DBF vazio, sem registros.
-  await DBFFile.create(
-    path.join(pastaAmostras, 'vazio.dbf'),
-    campos
-  );
+  // Language driver: Windows ANSI / CP1252.
+  buf[29] = 0x03;
 
-  fs.writeFileSync(
-    path.join(pastaAmostras, 'invalido.dbf'),
-    'Arquivo DBF propositalmente inválido.'
-  );
+  CAMPOS.forEach(([campo, tipo, tamanho], i) => {
+    const offset = 32 + i * 32;
 
-  console.log('Amostras DBF geradas.');
+    buf.write(campo, offset, 'ascii');
+    buf.write(tipo, offset + 11, 'ascii');
+    buf[offset + 16] = tamanho;
+  });
+
+  buf[headerLen - 1] = 0x0d;
+
+  linhas.forEach((linha, indice) => {
+    let offset = headerLen + indice * recLen;
+
+    buf[offset++] = 0x20;
+
+    const valores = [
+      String(linha.nome ?? '').padEnd(30),
+      String(linha.municipio ?? '').padEnd(30),
+      String(linha.agravo ?? '').padEnd(15),
+      linha.data ? linha.data.replaceAll('-', '') : '        ',
+      linha.idade == null
+        ? '   '
+        : String(linha.idade).padStart(3)
+    ];
+
+    valores.forEach((valor, i) => {
+      buf.write(valor, offset, CAMPOS[i][2], 'latin1');
+      offset += CAMPOS[i][2];
+    });
+  });
+
+  buf[buf.length - 1] = 0x1a;
+
+  writeFileSync(path.join(DIR, nome), buf);
 }
 
-async function main() {
-  try {
-    await gerarXlsx();
-    await gerarDbf();
+// Geração das amostras válidas.
 
-    console.log('\nTodas as amostras foram geradas com sucesso.');
-  } catch (erro) {
-    console.error('Erro ao gerar as amostras:', erro.message);
-    process.exitCode = 1;
-  }
-}
+await gerarXlsx('exemplo.xlsx', LINHAS);
+await gerarXlsx('sem-registros.xlsx', []);
 
-main();
+gerarDbf('exemplo.dbf', LINHAS);
+gerarDbf('sem-registros.dbf', []);
+
+// Arquivos vazios.
+
+writeFileSync(path.join(DIR, 'vazio.xlsx'), Buffer.alloc(0));
+writeFileSync(path.join(DIR, 'vazio.dbf'), Buffer.alloc(0));
+
+// Arquivos inválidos.
+
+writeFileSync(
+  path.join(DIR, 'invalido.xlsx'),
+  'conteudo que nao e um arquivo XLSX'
+);
+
+writeFileSync(
+  path.join(DIR, 'invalido.dbf'),
+  'conteudo que nao e um arquivo DBF'
+);
+
+console.log(`Amostras fictícias geradas em ${DIR}`);

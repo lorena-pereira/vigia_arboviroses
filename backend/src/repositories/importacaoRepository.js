@@ -20,29 +20,36 @@ const CAMPOS_IMPORTAVEIS = [
   "fk_Doenca_id",
 ];
 
-function normalizarRegistro(registro) {
-  const normalizado = {};
+function normalizar(registro) {
+  const dados = {};
 
   for (const campo of CAMPOS_IMPORTAVEIS) {
     const valor = registro[campo];
 
-    // Não substituir dados existentes por valores vazios.
     if (valor !== undefined && valor !== null && valor !== "") {
-      normalizado[campo] = valor;
+      dados[campo] = valor;
     }
   }
 
-  return normalizado;
+  return dados;
 }
 
-export async function gravarNotificacoes(registros, importacaoId) {
+export async function gravarNotificacoes(
+  registros,
+  { nomeArquivo, usuarioId }
+) {
   if (!Array.isArray(registros)) {
-    throw new Error("A lista de notificações é inválida.");
+    throw new Error("Registros inválidos.");
+  }
+
+  if (!usuarioId || !nomeArquivo) {
+    throw new Error("Usuário e nome do arquivo são obrigatórios.");
   }
 
   const conexao = await pool.getConnection();
 
   const resultado = {
+    importacaoId: null,
     inseridos: 0,
     atualizados: 0,
     ignorados: 0,
@@ -52,111 +59,83 @@ export async function gravarNotificacoes(registros, importacaoId) {
   try {
     await conexao.beginTransaction();
 
-    for (let i = 0; i < registros.length; i++) {
-      const registro = registros[i];
+    const [importacao] = await conexao.execute(
+      `INSERT INTO Importacao (nome_arquivo, fk_Usuario_id)
+       VALUES (?, ?)`,
+      [nomeArquivo, usuarioId]
+    );
 
+    resultado.importacaoId = importacao.insertId;
+
+    for (let i = 0; i < registros.length; i++) {
       try {
+        const registro = registros[i];
+
         const numeroSinan = String(
           registro.numero_sinan ?? ""
         ).trim();
 
-        if (!numeroSinan) {
+        const dados = normalizar(registro);
+
+        if (
+          !numeroSinan ||
+          numeroSinan.length > 30 ||
+          !dados.data_notificacao ||
+          !dados.fk_Unidade_Notificacao_id ||
+          !dados.fk_Paciente_id ||
+          !dados.fk_Doenca_id
+        ) {
           resultado.ignorados++;
           resultado.erros.push({
             linha: i + 1,
-            motivo: "Número SINAN não informado.",
+            motivo: "Número SINAN ou campos obrigatórios inválidos.",
           });
           continue;
         }
 
-        if (numeroSinan.length > 30) {
-          resultado.ignorados++;
-          resultado.erros.push({
-            linha: i + 1,
-            motivo: "Número SINAN excede 30 caracteres.",
-          });
-          continue;
-        }
+        const campos = Object.keys(dados);
 
-        const dados = normalizarRegistro(registro);
+        const colunas = [
+          "numero_sinan",
+          ...campos,
+          "fk_Usuario_id",
+          "fk_Importacao_id",
+        ];
 
-        if (!dados.data_notificacao ||
-            !dados.fk_Unidade_Notificacao_id ||
-            !dados.fk_Paciente_id ||
-            !dados.fk_Doenca_id) {
-          resultado.ignorados++;
-          resultado.erros.push({
-            linha: i + 1,
-            motivo: "Campos obrigatórios ausentes.",
-          });
-          continue;
-        }
+        const valores = [
+          numeroSinan,
+          ...campos.map((campo) => dados[campo]),
+          usuarioId,
+          resultado.importacaoId,
+        ];
 
-        const [existentes] = await conexao.execute(
-          `SELECT id
-           FROM Notificacao
-           WHERE numero_sinan = ?
-           FOR UPDATE`,
-          [numeroSinan]
+        const placeholders = colunas.map(() => "?").join(", ");
+
+        // Atualiza apenas os campos recebidos na importação.
+        // Campos manuais, como endereço, acompanhamento e
+        // unidade de acompanhamento, não são modificados.
+        const atualizacoes = [
+          ...campos.map(
+            (campo) =>
+              `\`${campo}\` = COALESCE(VALUES(\`${campo}\`), \`${campo}\`)`
+          ),
+          "fk_Importacao_id = VALUES(fk_Importacao_id)",
+        ].join(", ");
+
+        const [gravação] = await conexao.execute(
+          `INSERT INTO Notificacao
+            (${colunas.map((campo) => `\`${campo}\``).join(", ")})
+           VALUES (${placeholders})
+           ON DUPLICATE KEY UPDATE ${atualizacoes}`,
+          valores
         );
 
-        if (existentes.length > 0) {
-          const campos = Object.keys(dados);
-
-          const atribuicoes = campos
-            .map((campo) => `\`${campo}\` = COALESCE(VALUES(\`${campo}\`), \`${campo}\`)`)
-            .join(", ");
-
-          const colunas = [
-            "numero_sinan",
-            ...campos,
-          ];
-
-          const valores = [
-            numeroSinan,
-            ...campos.map((campo) => dados[campo]),
-          ];
-
-          const placeholders = colunas.map(() => "?").join(", ");
-
-          // Atualiza somente os campos fornecidos pelo arquivo.
-          const atualizacoes = campos
-            .map((campo) => `\`${campo}\` = VALUES(\`${campo}\`)`)
-            .join(", ");
-
-          await conexao.execute(
-            `UPDATE Notificacao
-             SET ${campos.map((campo) => `\`${campo}\` = COALESCE(?, \`${campo}\`)`).join(", ")}
-             WHERE numero_sinan = ?`,
-            [...campos.map((campo) => dados[campo]), numeroSinan]
-          );
-
+        if (gravação.affectedRows === 1) {
+          resultado.inseridos++;
+        } else if (gravação.affectedRows === 2) {
           resultado.atualizados++;
         } else {
-          const campos = [
-            "numero_sinan",
-            ...Object.keys(dados),
-            "fk_Usuario_id",
-            "fk_Importacao_id",
-          ];
-
-          const valores = [
-            numeroSinan,
-            ...Object.values(dados),
-            registro.fk_Usuario_id,
-            importacaoId,
-          ];
-
-          const placeholders = campos.map(() => "?").join(", ");
-
-          await conexao.execute(
-            `INSERT INTO Notificacao
-             (${campos.map((campo) => `\`${campo}\``).join(", ")})
-             VALUES (${placeholders})`,
-            valores
-          );
-
-          resultado.inseridos++;
+          resultado.ignorados++;
         }
       } catch (erro) {
         throw new Error(
